@@ -236,7 +236,7 @@ export default function Invoice() {
             {order.status === 'Cancelled' ? 'Cancelled' : t.balance > 0 ? `Balance due ${m(t.balance)}` : 'Paid in full'}
           </p>
           <div className="totals">
-            <span>Subtotal</span><span>{m(t.subtotal)}</span>
+            {(order.discount > 0 || order.taxRate > 0) && <><span>Subtotal</span><span>{m(t.subtotal)}</span></>}
             {order.discount > 0 && <><span>Discount</span><span>−{m(order.discount)}</span></>}
             {settings.gstin && order.taxRate > 0 ? <>
               <span>CGST ({order.taxRate / 2}%)</span><span>{m(t.tax / 2)}</span>

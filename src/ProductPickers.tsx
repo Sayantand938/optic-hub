@@ -26,8 +26,8 @@ export function frameSpecs(f: FrameSpec) {
 const emptyFrame = (): FrameSpec => ({ model: '', gender: '', material: '', size: '', shape: '', colour: '', warranty: '' })
 
 /** Collapsed view of a confirmed frame or lens, with Edit and Remove. */
-function Summary({ item, tag, icon: Icon, cur, onEdit, onRemove }: {
-  item: OrderItem; tag: string; icon: LucideIcon; cur: string; onEdit: () => void; onRemove: () => void
+export function Summary({ item, tag, icon: Icon, cur, onEdit, onRemove }: {
+  item: OrderItem; tag: string; icon: LucideIcon; cur: string; onEdit: () => void; onRemove?: () => void
 }) {
   const saving = item.mrp && item.mrp > item.price
   return (
@@ -44,7 +44,7 @@ function Summary({ item, tag, icon: Icon, cur, onEdit, onRemove }: {
       </div>
       <div className="product-actions">
         <button type="button" className="btn small" onClick={onEdit}><Pencil aria-hidden="true" />Edit</button>
-        <button type="button" className="icon-btn danger" aria-label={`Remove ${tag.toLowerCase()}`} onClick={onRemove}><Trash2 aria-hidden="true" /></button>
+        {onRemove && <button type="button" className="icon-btn danger" aria-label={`Remove ${tag.toLowerCase()}`} onClick={onRemove}><Trash2 aria-hidden="true" /></button>}
       </div>
     </div>
   )
@@ -60,13 +60,15 @@ function Shell({ title, icon: Icon, children }: { title: string; icon: LucideIco
 }
 
 /** Frame details, as on the shop's selection sheet. */
-export function FramePicker({ inSet, item, title = 'Frame', cur, onSave, onRemove, onCancel }: {
+export function FramePicker({ startOpen, confirmLabel, inSet, item, title = 'Frame', cur, onSave, onRemove, onCancel }: {
   /** Missing for a frame being added: the picker then starts open. */
   /** Part of an eyewear: one of each, so no quantity. */
   inSet?: boolean
+  /** Open as a form straight away (the order wizard), and the confirm button's words. */
+  startOpen?: boolean; confirmLabel?: string
   item?: OrderItem; title?: string; cur: string; onSave: (item: OrderItem) => void; onRemove: () => void; onCancel?: () => void
 }) {
-  const [open, setOpen] = useState(!item)
+  const [open, setOpen] = useState(!item || !!startOpen)
   const [f, setF] = useState<FrameSpec>(() => item?.frame ?? emptyFrame())
   const [mrp, setMrp] = useState(() => (item?.mrp ? String(item.mrp) : ''))
   const [price, setPrice] = useState(() => (item ? String(item.price) : ''))
@@ -78,7 +80,7 @@ export function FramePicker({ inSet, item, title = 'Frame', cur, onSave, onRemov
     setF(item.frame ?? emptyFrame()); setMrp(item.mrp ? String(item.mrp) : ''); setPrice(String(item.price)); setQty(String(item.qty)); setSpecs(item.specs ?? '')
     setOpen(true)
   }
-  const cancel = () => (item ? setOpen(false) : onCancel?.())
+  const cancel = () => (item && !startOpen ? setOpen(false) : onCancel?.())
   const set = (patch: Partial<FrameSpec>) => setF((x) => { const n = { ...x, ...patch }; setSpecs(frameSpecs(n)); return n })
 
   function confirm() {
@@ -114,7 +116,7 @@ export function FramePicker({ inSet, item, title = 'Frame', cur, onSave, onRemov
         <div className="product-buttons wide">
           <button type="button" className="btn" onClick={clear}>Clear</button>
           <button type="button" className="btn" onClick={cancel}>Cancel</button>
-          <button type="button" className="btn primary" onClick={confirm}><Check aria-hidden="true" />Confirm frame</button>
+          <button type="button" className="btn primary" onClick={confirm}><Check aria-hidden="true" />{confirmLabel ?? 'Confirm frame'}</button>
         </div>
       </div>
     </Shell>
@@ -122,13 +124,15 @@ export function FramePicker({ inSet, item, title = 'Frame', cur, onSave, onRemov
 }
 
 /** Lens from the catalogue, narrowed by type, material, coating and index. Every field stays editable after picking. */
-export function LensPicker({ inSet, item, title = 'Lens', catalogue, cur, onSave, onRemove, onCancel }: {
+export function LensPicker({ startOpen, confirmLabel, inSet, item, title = 'Lens', catalogue, cur, onSave, onRemove, onCancel }: {
   /** Missing for a lens being added: the picker then starts open. */
   /** Part of an eyewear: one of each, so no quantity. */
   inSet?: boolean
+  /** Open as a form straight away (the order wizard), and the confirm button's words. */
+  startOpen?: boolean; confirmLabel?: string
   item?: OrderItem; title?: string; catalogue: LensProduct[]; cur: string; onSave: (item: OrderItem) => void; onRemove: () => void; onCancel?: () => void
 }) {
-  const [open, setOpen] = useState(!item)
+  const [open, setOpen] = useState(!item || !!startOpen)
   const [filter, setFilter] = useState({ type: '', material: '', coating: '', index: '' })
   const [lensId, setLensId] = useState(item?.lensId ?? '')
   const [name, setName] = useState(item?.description ?? '')
@@ -141,7 +145,7 @@ export function LensPicker({ inSet, item, title = 'Lens', catalogue, cur, onSave
     setLensId(item.lensId ?? ''); setName(item.description); setMrp(item.mrp ? String(item.mrp) : ''); setPrice(String(item.price)); setQty(String(item.qty)); setSpecs(item.specs ?? '')
     setOpen(true)
   }
-  const cancel = () => (item ? setOpen(false) : onCancel?.())
+  const cancel = () => (item && !startOpen ? setOpen(false) : onCancel?.())
 
   // Filter choices come from the catalogue itself, so every lens can be reached.
   const choices = useMemo(() => {
@@ -198,7 +202,7 @@ export function LensPicker({ inSet, item, title = 'Lens', catalogue, cur, onSave
         <div className="product-buttons wide">
           <button type="button" className="btn" onClick={clear}>Clear</button>
           <button type="button" className="btn" onClick={cancel}>Cancel</button>
-          <button type="button" className="btn primary" onClick={confirm}><Check aria-hidden="true" />Confirm lens</button>
+          <button type="button" className="btn primary" onClick={confirm}><Check aria-hidden="true" />{confirmLabel ?? 'Confirm lens'}</button>
         </div>
       </div>
     </Shell>

@@ -1,13 +1,24 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ClipboardList, Eye, FilePen, Glasses, IndianRupee, NotebookPen, Plus, Save, ShoppingBag, Sparkles, Trash2, UserPlus, Wallet, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ClipboardCheck, ClipboardList, Eye, FilePen, Glasses, IndianRupee, Pencil, Plus, Save, ShoppingBag, Sparkles, Trash2, UserPlus, Wallet, X } from 'lucide-react'
 import { upsert, useStore } from '../store'
-import { Field, FormSection, IconButton, KebabMenu, NotFound, RxFields, STATUS_ICONS, statusClass, SubPageHeader, useGoBack } from '../components'
+import { Field, FormSection, IconButton, KebabMenu, NotFound, RxFields, RxPreview, STATUS_ICONS, statusClass, SubPageHeader, useGoBack } from '../components'
 import { Select } from '../Select'
-import { FramePicker, LensPicker } from '../ProductPickers'
+import { ItemEditor } from '../ItemEditor'
 import { QuickCustomer } from '../QuickCustomer'
-import { emptyPrescription, fullName, groupItems, isoDate, money, nextShopNo, totals, uid, withStatus } from '../utils'
+import { emptyPrescription, formatDate, fullName, groupItems, isoDate, money, nextShopNo, totals, uid, withStatus } from '../utils'
 import { ORDER_STATUSES, type Data, type Order, type OrderItem, type OrderStatus, type Payment } from '../types'
+
+const STEPS = [
+  { key: 'customer', label: 'Customer' },
+  { key: 'rx', label: 'Prescription' },
+  { key: 'items', label: 'Items' },
+  { key: 'payment', label: 'Payment' },
+  { key: 'review', label: 'Review' },
+] as const
+
+/** The item page open over the Items step: a new or changed eyewear, or a frame or lens on its own. */
+interface Editor { key: string; mode: 'eyewear' | 'frame' | 'lens'; title: string; set?: string; frame?: OrderItem; lens?: OrderItem; item?: OrderItem }
 
 const nextNumber = (data: Data) => Math.max(1000, ...data.orders.map((o) => o.number)) + 1
 
@@ -44,12 +55,14 @@ export default function OrderForm() {
     const pre = params.get('customer') ?? ''
     return blank(data, data.customers.some((c) => c.id === pre) ? pre : '')
   })
-  // A frame or lens being added (to an eyewear when set is given); it joins the order once confirmed.
-  const [adding, setAdding] = useState<{ kind: 'frame' | 'lens'; set?: string } | null>(null)
-  // An eyewear that has been started but has no confirmed frame or lens yet.
-  const [newSet, setNewSet] = useState<string | null>(null)
+  // Which wizard step is showing, and the item page when one is open over the Items step.
+  const [step, setStep] = useState(0)
+  const [reached, setReached] = useState(() => (id ? STEPS.length - 1 : 0))
+  const [editor, setEditor] = useState<Editor | null>(null)
   // What was typed in the customer search when "Add new customer" was tapped.
   const [quickAdd, setQuickAdd] = useState<string | null>(null)
+  const formRef = useRef<HTMLFormElement>(null)
+  const topRef = useRef<HTMLDivElement>(null)
   const back = { back: '/orders', backLabel: 'Back to orders' }
   const cur = data.settings.currency
   const customer = (cid: string) => data.customers.find((c) => c.id === cid)
@@ -68,16 +81,14 @@ export default function OrderForm() {
   if (!o) return <><SubPageHeader title={draftId ? 'Draft not found' : 'Order not found'} {...back} /><NotFound what={draftId ? 'draft' : 'order'} {...back} /></>
   const set = (patch: Partial<Order>) => setO((x) => x && { ...x, ...patch })
   const sum = totals(o)
+  const mrpTotal = o.items.reduce((t, i) => t + i.qty * Math.max(i.mrp ?? 0, i.price), 0)
   const over = Math.max(0, Math.round((sum.paid - sum.total) * 100) / 100)
   const setPayment = (n: number, patch: Partial<Payment>) => set({ payments: o.payments.map((p, k) => (k === n ? { ...p, ...patch } : p)) })
   // A new payment is dated today and starts at what is still due; both can be changed.
   const addPayment = () => set({ payments: [...o.payments, { id: uid(), date: isoDate(), amount: sum.balance, note: '' }] })
-  // Frames and lenses come from the pickers, either together as an eyewear or on their own;
-  // everything else is a free-text "other item".
   const groups = groupItems(o.items)
   const eyewear = groups.filter((g) => g.type === 'eyewear')
   const others = o.items.map((item, i) => ({ item, i })).filter((x) => !x.item.kind)
-  const pendingSet = newSet && !eyewear.some((g) => g.set === newSet) ? newSet : null
   // A frame or lens on its own is numbered once there is more than one of that kind.
   const singleTitle = (n: number) => {
     const k = o.items[n].kind!
@@ -85,53 +96,19 @@ export default function OrderForm() {
     const label = k === 'frame' ? 'Frame only' : 'Lens only'
     return same.length > 1 ? `${label} ${same.findIndex(({ i }) => i === n) + 1}` : label
   }
-  const updateAt = (i: number, it: OrderItem) => set({ items: o.items.map((x, n) => (n === i ? it : x)) })
   const removeAt = (i: number) => set({ items: o.items.filter((_, n) => n !== i) })
-  // Frames and lenses stay above the other items, in the order they were added; a set's frame comes before its lens.
-  const addProduct = (item: OrderItem) => {
-    const sid = adding?.set
-    const partner = sid ? o.items.findIndex((x) => x.set === sid) : -1
+
+  // Saving the item page: a changed eyewear or single item keeps its place; new ones go after the other frames and lenses.
+  function saveItems(lines: OrderItem[]) {
+    if (!o || !editor) return
+    const keep = (x: OrderItem) => editor.mode === 'eyewear' ? !(editor.set && x.set === editor.set) : x !== editor.item
+    const at = o.items.findIndex((x) => !keep(x))
+    const rest = o.items.filter(keep)
     let last = -1
-    o.items.forEach((x, i) => { if (x.kind) last = i })
-    const at = partner >= 0 ? partner + (item.kind === 'lens' ? 1 : 0) : last + 1
-    set({ items: [...o.items.slice(0, at), sid ? { ...item, set: sid, qty: 1 } : item, ...o.items.slice(at)] })
-    // After the frame of an eyewear, go straight on to its lens.
-    if (sid && item.kind === 'frame' && !o.items.some((x) => x.set === sid && x.kind === 'lens')) setAdding({ kind: 'lens', set: sid })
-    else { setAdding(null); setNewSet(null) }
-  }
-  const cancelAdding = () => { setAdding(null); setNewSet(null) }
-  const startEyewear = () => { const sid = uid(); setNewSet(sid); setAdding({ kind: 'frame', set: sid }) }
-
-  const picker = (kind: 'frame' | 'lens', props: { key: string; title?: string; item?: OrderItem; inSet?: boolean; onSave: (it: OrderItem) => void; onRemove: () => void; onCancel?: () => void }) =>
-    kind === 'frame' ? <FramePicker {...props} cur={cur} /> : <LensPicker {...props} cur={cur} catalogue={data.lenses} />
-
-  const eyewearBox = (sid: string, no: number, parts: { frame?: { item: OrderItem; i: number }; lens?: { item: OrderItem; i: number } }) => {
-    const lines = [parts.frame, parts.lens].filter(Boolean) as { item: OrderItem; i: number }[]
-    const total = lines.reduce((t, p) => t + p.item.price * p.item.qty, 0)
-    const slot = (k: 'frame' | 'lens') => {
-      const part = parts[k]
-      if (part) return picker(k, { key: part.item.id ?? `${sid}-${k}`, item: part.item, title: k === 'frame' ? 'Frame' : 'Lens', inSet: true,
-        onSave: (it) => updateAt(part.i, { ...it, set: sid, qty: 1 }), onRemove: () => removeAt(part.i) })
-      if (adding?.set === sid && adding.kind === k) return picker(k, { key: `new-${sid}-${k}`, inSet: true, onSave: addProduct, onRemove: cancelAdding, onCancel: cancelAdding })
-      return (
-        <button key={`add-${k}`} type="button" className="btn product-add" disabled={!!adding} onClick={() => setAdding({ kind: k, set: sid })}>
-          {k === 'frame' ? <Glasses aria-hidden="true" /> : <Sparkles aria-hidden="true" />}Add the {k} for this eyewear
-        </button>
-      )
-    }
-    return (
-      <section key={'set-' + sid} className="eyewear-set" aria-label={`Eyewear ${no}`}>
-        <header>
-          <Glasses aria-hidden="true" />
-          <div><b>Eyewear {no}</b><small>Frame and lens</small></div>
-          {total > 0 && <span className="eyewear-total">{money(total, cur)}</span>}
-          {lines.length > 0 && <IconButton icon={Trash2} label={`Remove eyewear ${no}`}
-            onClick={() => confirm(`Remove eyewear ${no}, with its frame and lens?`) && set({ items: o.items.filter((x) => x.set !== sid) })} />}
-        </header>
-        {slot('frame')}
-        {slot('lens')}
-      </section>
-    )
+    rest.forEach((x, i) => { if (x.kind) last = i })
+    const pos = at >= 0 ? at : last + 1
+    set({ items: [...rest.slice(0, pos), ...lines, ...rest.slice(pos)] })
+    setEditor(null)
   }
   const MoneyIcon = cur === 'INR' ? IndianRupee : Wallet
 
@@ -140,13 +117,37 @@ export default function OrderForm() {
   const latest = !existing || !data.orders.some((x) => x.customerId === o.customerId && x.id !== o.id
     && (x.date > o.date || (x.date === o.date && x.number > o.number)))
 
+  // What stops the order moving on from a step (beyond the fields the browser checks itself).
+  function problem(n: number) {
+    if (!o) return ''
+    if (STEPS[n].key === 'customer') {
+      if (!o.customerId) return 'Choose the customer.'
+      if (!(o.shopNo > 0)) return 'Enter the shop order number.'
+      if (data.orders.some((x) => x.shopNo === o.shopNo && x.id !== o.id)) return `Order no. ${o.shopNo} is already used.`
+      if (o.status === 'Delivered' && !o.deliveredOn) return 'Enter the delivery date.'
+    }
+    if (STEPS[n].key === 'items') {
+      if (o.items.length === 0) return 'Add an eyewear, a frame or a lens before moving on.'
+      const half = eyewear.find((g) => !g.frame || !g.lens)
+      if (half) return `Eyewear ${half.no} has no ${half.frame ? 'lens' : 'frame'} yet. Edit it, or remove it.`
+    }
+    return ''
+  }
+  const scrollTop = () => topRef.current?.scrollIntoView({ block: 'start' })
+  function goTo(n: number) { setStep(n); setReached((r) => Math.max(r, n)); scrollTop() }
+  function next() {
+    if (!formRef.current?.reportValidity()) return
+    const p = problem(step)
+    if (p) return alert(p)
+    goTo(step + 1)
+  }
+
   function save(e: FormEvent) {
     e.preventDefault()
     if (!o) return
-    if (o.items.length === 0) return alert('Add an eyewear, a frame or a lens before saving the order.')
-    // An eyewear is always a frame with its lens.
-    const half = eyewear.find((g) => !g.frame || !g.lens)
-    if (half) return alert(`Eyewear ${half.no} has no ${half.frame ? 'lens' : 'frame'} yet. Add it, or remove the eyewear.`)
+    // Every step is checked again here, since edits can jump straight to Review.
+    for (let n = 0; n < STEPS.length; n++) { const p = problem(n); if (p) { goTo(n); return alert(p) } }
+    if (STEPS[step].key !== 'review') return next()
     done.current = true
     const rx = structuredClone(o.prescription)
     setData((d) => ({
@@ -182,9 +183,27 @@ export default function OrderForm() {
         subtitle={existing ? customer(existing.customerId) && fullName(customer(existing.customerId)!)
           : isDraft ? 'Draft saved automatically. Leave any time and finish it later.' : undefined} {...back}>
         {isDraft && <KebabMenu label="Draft actions" items={[{ label: 'Discard draft', icon: Trash2, danger: true, onSelect: discard }]} />}
+        {existing && !editor && STEPS[step].key !== 'review' && (
+          <button type="button" className="btn small" onClick={() => goTo(STEPS.length - 1)}><ClipboardCheck aria-hidden="true" />Review and save</button>
+        )}
       </SubPageHeader>
-      <form className="page-form" onSubmit={save}>
-        <FormSection title="Order" icon={ClipboardList}>
+      <div ref={topRef} className="wizard-top" />
+      <div className="wizard-steps" role="group" aria-label="Order steps">
+        <p className="wizard-count">Step {step + 1} of {STEPS.length}<span aria-hidden="true"> · </span><b>{STEPS[step].label}</b></p>
+        <ol>
+          {STEPS.map((s, i) => (
+            <li key={s.key}>
+              <button type="button" disabled={i > reached || !!editor} aria-current={i === step ? 'step' : undefined}
+                className={i < step ? 'done' : ''} onClick={() => goTo(i)}>
+                <span aria-hidden="true">{i < step ? <Check /> : i + 1}</span><em>{s.label}</em>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <form ref={formRef} className="page-form wizard" onSubmit={save} noValidate={false}>
+        {STEPS[step].key === 'customer' && (
+        <FormSection title="Customer and order" icon={ClipboardList}>
           {data.customers.length === 0 && (
             <p className="notice wide">There are no customers yet. <Link to="/customers/new">Add a customer</Link> first.</p>
           )}
@@ -222,7 +241,8 @@ export default function OrderForm() {
             </Field>
           )}
         </FormSection>
-
+        )}
+        {STEPS[step].key === 'rx' && (
         <FormSection title="Prescription" icon={Eye}>
           {o.customerId && (
             <p className="form-hint wide">
@@ -233,35 +253,74 @@ export default function OrderForm() {
           )}
           <RxFields value={o.prescription} onChange={(prescription) => set({ prescription })} />
         </FormSection>
-
+        )}
+        {STEPS[step].key === 'items' && (
         <FormSection title="Items" icon={ShoppingBag}>
-          <div className="product-pickers wide">
-            {groups.map((g) => g.type === 'eyewear'
-              ? eyewearBox(g.set, g.no, g)
-              : g.item.kind && picker(g.item.kind, { key: g.item.id ?? `${o.id}-${g.i}`, item: g.item, title: singleTitle(g.i),
-                onSave: (it) => updateAt(g.i, it), onRemove: () => removeAt(g.i) }))}
-            {pendingSet && eyewearBox(pendingSet, eyewear.length + 1, {})}
-            {adding && !adding.set && picker(adding.kind, { key: 'new-' + adding.kind, onSave: addProduct, onRemove: cancelAdding, onCancel: cancelAdding })}
-            {adding && <p className="form-hint">Confirm or cancel the {adding.kind} above to add more.</p>}
+          {editor ? (
+            <div className="wide">
+              <ItemEditor key={editor.key} mode={editor.mode} title={editor.title} catalogue={data.lenses} cur={cur}
+                frame={editor.frame} lens={editor.lens} item={editor.item} onSave={saveItems} onCancel={() => { setEditor(null); scrollTop() }} />
+            </div>
+          ) : (
+            <div className="item-cards wide">
+              {groups.length === 0 && <p className="form-hint">Nothing added yet. Start with an eyewear, or a frame or lens on its own.</p>}
+              <ul aria-label="Items on this order">
+                {groups.map((g) => {
+                  if (g.type === 'eyewear') {
+                    const total = (g.frame?.item.price ?? 0) + (g.lens?.item.price ?? 0)
+                    const title = `Eyewear ${g.no}`
+                    return (
+                      <li key={'set-' + g.set} className="item-card">
+                        <span className="product-icon" aria-hidden="true"><Glasses /></span>
+                        <div className="item-card-text">
+                          <b>{title}</b>
+                          <small>{g.frame ? g.frame.item.description : <span className="bad">No frame</span>} + {g.lens ? g.lens.item.description : <span className="bad">No lens</span>}</small>
+                        </div>
+                        <b className="item-card-price">{money(total, cur)}</b>
+                        <KebabMenu label={`Actions for ${title}`} items={[
+                          { label: 'Edit', icon: Pencil, onSelect: () => setEditor({ key: uid(), mode: 'eyewear', title, set: g.set, frame: g.frame?.item, lens: g.lens?.item }) },
+                          { label: 'Remove', icon: Trash2, danger: true, onSelect: () => confirm(`Remove ${title}, with its frame and lens?`) && set({ items: o.items.filter((x) => x.set !== g.set) }) },
+                        ]} />
+                      </li>
+                    )
+                  }
+                  const it = g.item
+                  if (!it.kind) return null
+                  const title = singleTitle(g.i)
+                  return (
+                    <li key={it.id ?? 'i' + g.i} className="item-card">
+                      <span className="product-icon" aria-hidden="true">{it.kind === 'frame' ? <Glasses /> : <Sparkles />}</span>
+                      <div className="item-card-text"><b>{title}</b><small>{it.description}{it.qty > 1 && ` × ${it.qty}`}</small></div>
+                      <b className="item-card-price">{money(it.qty * it.price, cur)}</b>
+                      <KebabMenu label={`Actions for ${title}`} items={[
+                        { label: 'Edit', icon: Pencil, onSelect: () => setEditor({ key: uid(), mode: it.kind!, title, item: it }) },
+                        { label: 'Remove', icon: Trash2, danger: true, onSelect: () => removeAt(g.i) },
+                      ]} />
+                    </li>
+                  )
+                })}
+              </ul>
+              {others.length > 0 && (
+                <ul className="legacy-items" aria-label="Earlier items">
+                  {others.map(({ item: it, i }) => (
+                    <li key={'x' + i}><span>{it.description || 'Item'}{it.qty > 1 && ` × ${it.qty}`}</span><b>{money(it.qty * it.price, cur)}</b>
+                      <IconButton icon={X} label={`Remove ${it.description || 'item'}`} onClick={() => removeAt(i)} /></li>
+                  ))}
+                </ul>
+              )}
               <div className="product-add-row">
-                <button type="button" className="btn product-add eyewear-add" disabled={!!adding} onClick={startEyewear}><Glasses aria-hidden="true" />Add eyewear <span className="muted">(frame and lens)</span></button>
-                <button type="button" className="btn product-add" disabled={!!adding} onClick={() => setAdding({ kind: 'frame' })}><Glasses aria-hidden="true" />Frame only</button>
-                <button type="button" className="btn product-add" disabled={!!adding} onClick={() => setAdding({ kind: 'lens' })}><Sparkles aria-hidden="true" />Lens only</button>
+                <button type="button" className="btn product-add eyewear-add" onClick={() => setEditor({ key: uid(), mode: 'eyewear', title: `Eyewear ${eyewear.length + 1}` })}>
+                  <Glasses aria-hidden="true" />Add eyewear <span className="muted">(frame and lens)</span></button>
+                <button type="button" className="btn product-add" onClick={() => setEditor({ key: uid(), mode: 'frame', title: 'Frame only' })}><Glasses aria-hidden="true" />Frame only</button>
+                <button type="button" className="btn product-add" onClick={() => setEditor({ key: uid(), mode: 'lens', title: 'Lens only' })}><Sparkles aria-hidden="true" />Lens only</button>
               </div>
-          </div>
-          {others.length > 0 && (
-            <ul className="legacy-items wide" aria-label="Earlier items">
-              {others.map(({ item: it, i }) => (
-                <li key={'x' + i}><span>{it.description || 'Item'}{it.qty > 1 && ` × ${it.qty}`}</span><b>{money(it.qty * it.price, cur)}</b>
-                  <IconButton icon={X} label={`Remove ${it.description || 'item'}`} onClick={() => removeAt(i)} /></li>
-              ))}
-            </ul>
+              {sum.total > 0 && <p className="item-cards-total"><span>Items total</span><b>{money(sum.total, cur)}</b></p>}
+            </div>
           )}
         </FormSection>
-
-        <FormSection title="Payment" icon={MoneyIcon}>
-          <Field label="Discount"><input type="number" min="0" max={sum.subtotal} step="0.01" value={o.discount || ''} onChange={(e) => set({ discount: Number(e.target.value) })} /></Field>
-          <Field label="Tax %"><input type="number" min="0" max="100" step="0.01" value={o.taxRate} onChange={(e) => set({ taxRate: Number(e.target.value) })} /></Field>
+        )}
+        {STEPS[step].key === 'payment' && (
+        <FormSection title="Payment and notes" icon={MoneyIcon}>
           <div className="payments wide">
             <h3>Payments <span className="muted">{o.payments.length ? `${o.payments.length} so far` : 'none yet'}</span></h3>
             {o.payments.length > 0 && (
@@ -287,26 +346,58 @@ export default function OrderForm() {
             {over > 0 && <p className="field-hint bad">Payments add up to {money(over, cur)} more than the total.</p>}
           </div>
           <div className="summary wide">
-            <span>Subtotal <b>{money(sum.subtotal, cur)}</b></span>
+            {/* Discounts come from each item's MRP and selling price; older orders may still carry their own discount or tax. */}
+            {mrpTotal > sum.subtotal && <span>MRP <b>{money(mrpTotal, cur)}</b></span>}
+            {mrpTotal > sum.subtotal && <span className="saving">You save <b>{money(mrpTotal - sum.subtotal, cur)}</b></span>}
+            {o.discount > 0 && <span>Discount <b>−{money(o.discount, cur)}</b></span>}
             {o.taxRate > 0 && <span>Tax <b>{money(sum.tax, cur)}</b></span>}
             <span>Total <b>{money(sum.total, cur)}</b></span>
             <span>Paid <b>{money(sum.paid, cur)}</b></span>
             <span>Balance <b>{money(sum.balance, cur)}</b></span>
           </div>
-        </FormSection>
-
-        <FormSection title="Notes" icon={NotebookPen}>
           <Field label="Anything the lab or the customer should know" wide>
             <textarea value={o.notes} onChange={(e) => set({ notes: e.target.value })} />
           </Field>
         </FormSection>
+        )}
+        {STEPS[step].key === 'review' && (
+        <section className="panel review" aria-label="Review">
+          <h2><ClipboardCheck aria-hidden="true" />Check and save</h2>
+          <dl className="review-list">
+            <div><dt>Customer</dt><dd>{customer(o.customerId) ? fullName(customer(o.customerId)!) : '–'}<small>{customer(o.customerId)?.phone}</small></dd>
+              <button type="button" className="btn small" onClick={() => goTo(0)}>Change</button></div>
+            <div><dt>Order</dt><dd>No. {o.shopNo}, {formatDate(o.date)}<small>{o.status}{o.deliveredOn && `, delivered ${formatDate(o.deliveredOn)}`}{o.consultantId && `, eyes tested by ${fullName(data.consultants.find((c) => c.id === o.consultantId) ?? { salutation: '', name: '–' })}`}</small></dd>
+              <button type="button" className="btn small" onClick={() => goTo(0)}>Change</button></div>
+            <div className="review-rx"><dt>Prescription</dt><dd><RxPreview rx={o.prescription} /></dd>
+              <button type="button" className="btn small" onClick={() => goTo(1)}>Change</button></div>
+            <div><dt>Items</dt><dd>
+              <ul className="review-items">
+                {groups.map((g) => g.type === 'eyewear'
+                  ? <li key={g.set}><span>Eyewear {g.no}<small>{g.frame?.item.description} + {g.lens?.item.description}</small></span><b>{money((g.frame?.item.price ?? 0) + (g.lens?.item.price ?? 0), cur)}</b></li>
+                  : <li key={g.i}><span>{g.item.kind ? singleTitle(g.i) : 'Item'}<small>{g.item.description}{g.item.qty > 1 && ` × ${g.item.qty}`}</small></span><b>{money(g.item.qty * g.item.price, cur)}</b></li>)}
+              </ul></dd>
+              <button type="button" className="btn small" onClick={() => goTo(2)}>Change</button></div>
+            <div><dt>Payment</dt><dd>{money(sum.paid, cur)} paid of {money(sum.total, cur)}
+              <small>{sum.balance > 0 ? `${money(sum.balance, cur)} still due` : 'Paid in full'}{mrpTotal > sum.subtotal && `. Customer saves ${money(mrpTotal - sum.subtotal, cur)} on MRP`}</small></dd>
+              <button type="button" className="btn small" onClick={() => goTo(3)}>Change</button></div>
+            {o.notes.trim() && <div><dt>Notes</dt><dd className="review-notes">{o.notes}</dd>
+              <button type="button" className="btn small" onClick={() => goTo(3)}>Change</button></div>}
+          </dl>
+        </section>
+        )}
 
-        <div className="form-actions page-actions">
-          {existing
-            ? <button type="button" className="btn" onClick={goBack}>Cancel</button>
-            : <button type="button" className="btn" onClick={keepDraft}><FilePen aria-hidden="true" />Save draft</button>}
-          <button className="btn primary"><Save aria-hidden="true" />Save order</button>
-        </div>
+        {!editor && (
+          <div className="form-actions page-actions">
+            {step === 0
+              ? existing
+                ? <button type="button" className="btn" onClick={goBack}>Cancel</button>
+                : <button type="button" className="btn" onClick={keepDraft}><FilePen aria-hidden="true" />Save draft</button>
+              : <button type="button" className="btn" onClick={() => goTo(step - 1)}><ArrowLeft aria-hidden="true" />Back</button>}
+            {STEPS[step].key === 'review'
+              ? <button className="btn primary"><Save aria-hidden="true" />Save order</button>
+              : <button type="button" className="btn primary" onClick={next}>Next: {STEPS[step + 1].label.toLowerCase()}<ArrowRight aria-hidden="true" /></button>}
+          </div>
+        )}
       </form>
     </>
   )
