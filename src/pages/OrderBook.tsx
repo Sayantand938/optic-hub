@@ -21,7 +21,7 @@ export default function OrderBook() {
     setParams({ date: next.date ?? date, by: next.by ?? by }, { replace: true })
 
   const cur = data.settings.currency
-  const key = (o: (typeof data.orders)[number]) => (by === 'order' ? o.date : o.dueDate)
+  const key = (o: (typeof data.orders)[number]) => (by === 'order' ? o.date : o.deliveredOn)
   const countOn = (d: string) => data.orders.filter((o) => key(o) === d).length
 
   // Monday-to-Sunday week around the chosen day.
@@ -32,20 +32,20 @@ export default function OrderBook() {
   const live = rows.filter((o) => o.status !== 'Cancelled')
   const sum = live.reduce((s, o) => {
     const t = totals(o)
-    return { total: s.total + t.total, paid: s.paid + Math.min(o.advance, t.total), balance: s.balance + t.balance }
+    return { total: s.total + t.total, paid: s.paid + Math.min(t.paid, t.total), balance: s.balance + t.balance }
   }, { total: 0, paid: 0, balance: 0 })
   const customer = (id: string) => data.customers.find((c) => c.id === id)
 
   return (
     <>
-      <PageHeader title="Order book" icon={BookOpenText} subtitle={by === 'order' ? 'Orders by the day they were placed' : 'Orders by the day they are due'}>
+      <PageHeader title="Order book" icon={BookOpenText} subtitle={by === 'order' ? 'Orders by the day they were placed' : 'Orders by the day they were delivered'}>
         <Link className="btn primary" to="/orders/new"><ClipboardList aria-hidden="true" />New order</Link>
       </PageHeader>
 
       <section className="panel book-controls">
         <Chips label="Show orders by" value={by} onChange={(v) => go({ by: v })} options={[
           { value: 'order', label: 'Order date', icon: CalendarDays },
-          { value: 'delivery', label: 'Delivery date', icon: CalendarCheck },
+          { value: 'delivery', label: 'Delivered on', icon: CalendarCheck },
         ]} />
         <div className="book-nav">
           <button type="button" className="icon-btn" aria-label="Previous week" onClick={() => go({ date: isoDate(-7, parse(date)) })}><ChevronLeft aria-hidden="true" /></button>
@@ -87,7 +87,7 @@ export default function OrderBook() {
         </header>
 
         {rows.length === 0 ? (
-          <Empty icon={CalendarDays} text={by === 'order' ? 'No orders were placed on this day.' : 'No orders are due on this day.'} />
+          <Empty icon={CalendarDays} text={by === 'order' ? 'No orders were placed on this day.' : 'No orders were delivered on this day.'} />
         ) : (
           <ul className="cards records" aria-label="Orders on this day">
             {rows.map((o) => {
@@ -99,7 +99,7 @@ export default function OrderBook() {
                   <Link className="panel record book-order" to={`/orders/${o.id}/invoice`}>
                     <header className="record-head">
                       <div className="record-title"><b className="order-no">No. {o.shopNo}</b>
-                        <small>Invoice #{o.number}, {by === 'order' ? `due ${fmt(o.dueDate, { day: 'numeric', month: 'short' })}` : `ordered ${fmt(o.date, { day: 'numeric', month: 'short' })}`}</small>
+                        <small>Invoice #{o.number}, {by === 'order' ? (o.deliveredOn ? `delivered ${fmt(o.deliveredOn, { day: 'numeric', month: 'short' })}` : 'not delivered yet') : `ordered ${fmt(o.date, { day: 'numeric', month: 'short' })}`}</small>
                       </div>
                       <span className="badge"><Icon aria-hidden="true" />{o.status}</span>
                     </header>
@@ -110,7 +110,7 @@ export default function OrderBook() {
                     <p className="record-items"><Glasses aria-hidden="true" />{o.items.map((i) => i.description).filter(Boolean).join(', ') || 'No items'}</p>
                     <dl className="record-figures">
                       <div><dt>Total</dt><dd>{money(t.total, cur)}</dd></div>
-                      <div><dt>Paid</dt><dd>{money(Math.min(o.advance, t.total), cur)}</dd></div>
+                      <div><dt>Paid</dt><dd>{money(Math.min(t.paid, t.total), cur)}</dd></div>
                       <div><dt>Balance</dt><dd className={t.balance > 0 ? 'owing' : 'paid'}>{t.balance > 0 ? money(t.balance, cur) : 'Paid'}</dd></div>
                     </dl>
                   </Link>

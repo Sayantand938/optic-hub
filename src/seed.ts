@@ -90,15 +90,20 @@ export function seed(): Data {
 
     const status = statusFor(offset)
     const draft = {
-      items, status, taxRate: 0, advance: 0,
+      items, status, taxRate: 0, payments: [],
       discount: rand() < 0.2 ? Math.round(items.reduce((s, i) => s + i.price, 0) * 0.05 / 10) * 10 : 0,
     }
     const { total } = totals(draft)
-    const advance = status === 'Delivered' ? total : status === 'Cancelled' ? 0 : Math.round((total * (0.3 + rand() * 0.4)) / 100) * 100
+    const advance = status === 'Cancelled' ? 0 : Math.round((total * (0.3 + rand() * 0.4)) / 100) * 100
+    const deliveredOn = status === 'Delivered' ? isoDate(Math.min(0, offset + 5)) : ''
+    const payments = [
+      ...(advance ? [{ id: `p${n}a`, date: isoDate(offset), amount: advance, note: 'Advance' }] : []),
+      ...(deliveredOn && total > advance ? [{ id: `p${n}b`, date: deliveredOn, amount: total - advance, note: 'On delivery' }] : []),
+    ]
     return {
       id: 'o' + (1001 + n), number: 1001 + n, shopNo: n + 1, customerId: customer.id, consultantId: pick(['d1', 'd1', 'd2', 'd3', '']),
-      date: isoDate(offset), dueDate: isoDate(offset + 5), prescription: structuredClone(customer.prescription), notes: '',
-      ...draft, advance,
+      date: isoDate(offset), deliveredOn, prescription: structuredClone(customer.prescription), notes: '',
+      ...draft, payments,
     }
   })
 
@@ -112,7 +117,7 @@ export function seed(): Data {
     settings: {
       shopName: 'ClearView Opticals', branch: 'Indiranagar', owner: 'Rakesh Menon',
       phone: '08040001234', altPhone: '9845000123', email: 'hello@clearview.example',
-      address: '12, 100 Feet Road, Bengaluru 560038', gstin: '', currency: 'INR', deliveryDays: 5,
+      address: '12, 100 Feet Road, Bengaluru 560038', gstin: '', currency: 'INR',
     },
   }
 }

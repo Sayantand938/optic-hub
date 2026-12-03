@@ -7,7 +7,7 @@ import {
 import { upsert, useStore } from '../store'
 import { Avatar, Chips, PageHeader, STATUS_ICONS, statusClass } from '../components'
 import { AreaChart, BarList, CountUp, Donut, Sparkline, type Point } from '../charts'
-import { compactMoney, formatDate, fullName, isoDate, shortDay, totals } from '../utils'
+import { compactMoney, formatDate, fullName, isoDate, shortDay, totals, withStatus } from '../utils'
 import { ORDER_STATUSES, type Order, type OrderStatus } from '../types'
 
 const STAGES: { status: OrderStatus; title: string; next?: OrderStatus; action?: string }[] = [
@@ -98,7 +98,7 @@ export default function Dashboard() {
   }
   const topItems = [...itemMap].sort((a, b) => b[1].value - a[1].value).slice(0, 5)
 
-  const move = (o: Order, status: OrderStatus) => setData((d) => ({ ...d, orders: upsert(d.orders, { ...o, status }) }))
+  const move = (o: Order, status: OrderStatus) => setData((d) => ({ ...d, orders: upsert(d.orders, withStatus(o, status)) }))
   const customer = (id: string) => customers.find((c) => c.id === id)
 
   return (
@@ -165,7 +165,7 @@ export default function Dashboard() {
       <div className="board">
         {STAGES.map(({ status, title, next, action }) => {
           const all = orders.filter((o) => o.status === status)
-            .sort((a, b) => (next ? a.dueDate.localeCompare(b.dueDate) : b.number - a.number))
+            .sort((a, b) => (next ? a.date.localeCompare(b.date) || a.number - b.number : b.deliveredOn.localeCompare(a.deliveredOn) || b.number - a.number))
           const shown = next ? all.slice(0, 4) : all.slice(0, 3)
           const Icon = STATUS_ICONS[status]
           return (
@@ -174,17 +174,16 @@ export default function Dashboard() {
               {shown.length === 0 && <p className="lane-empty">Nothing here right now.</p>}
               {shown.map((o) => {
                 const { balance } = totals(o)
-                const late = !!next && status !== 'Ready' && o.dueDate < today
                 const c = customer(o.customerId)
                 return (
-                  <article className={'ticket' + (late ? ' is-late' : '')} key={o.id}>
+                  <article className="ticket" key={o.id}>
                     <div className="ticket-top">
                       <Avatar name={c?.name ?? '?'} />
                       <div><b>{c ? fullName(c) : 'Unknown'}</b><span>No. {o.shopNo}</span></div>
                     </div>
                     <p className="ticket-items"><Glasses aria-hidden="true" />{o.items.map((i) => i.description).join(', ')}</p>
                     <div className="ticket-meta">
-                      <span className={late ? 'late' : ''}><CalendarClock aria-hidden="true" />{late ? 'Overdue ' : ''}{shortDay(o.dueDate)}</span>
+                      <span><CalendarClock aria-hidden="true" />{o.deliveredOn ? `Delivered ${shortDay(o.deliveredOn)}` : `Ordered ${shortDay(o.date)}`}</span>
                       {balance > 0 && <span><Wallet aria-hidden="true" />{m0(balance)}</span>}
                     </div>
                     {next && <button className="btn small" onClick={() => move(o, next)}>{action}<ArrowRight aria-hidden="true" /></button>}

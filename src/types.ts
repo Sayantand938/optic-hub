@@ -41,10 +41,15 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number]
 export interface FrameSpec { model: string; gender: string; material: string; size: string; shape: string; colour: string; warranty: string }
 
 /** One line on the bill. A frame or lens picked from the product pickers also carries its MRP and a spec line. */
+/** Money received towards an order. */
+export interface Payment { id: string; date: string; amount: number; note: string }
+
 export interface OrderItem {
   description: string; qty: number; price: number
   /** Set on frame and lens lines so their editors keep their place when lines are added or removed. */
   id?: string
+  /** Frame and lens lines with the same set id form one eyewear (a frame with its lenses). */
+  set?: string
   kind?: 'frame' | 'lens'; mrp?: number; specs?: string
   frame?: FrameSpec; lensId?: string
 }
@@ -67,8 +72,14 @@ export const FRAME_WARRANTIES = ['3 MONTHS WARRANTY', '6 MONTHS WARRANTY', '1 YE
 
 export interface Order {
   id: string; number: number; customerId: string; consultantId: string
-  date: string; dueDate: string; items: OrderItem[]; discount: number
-  taxRate: number; advance: number; status: OrderStatus
+  date: string
+  /** The day the order was handed over; empty until its status is Delivered. */
+  deliveredOn: string
+  items: OrderItem[]; discount: number
+  taxRate: number
+  /** Every payment towards the order: an advance when ordering, more later, the rest on delivery. */
+  payments: Payment[]
+  status: OrderStatus
   /** The shop's own order number: starts at 1, goes up by one, and can be changed by hand. `number` is the invoice number. */
   shopNo: number
   prescription: Prescription; notes: string
@@ -76,7 +87,7 @@ export interface Order {
 
 export interface Settings {
   shopName: string; branch: string; address: string; phone: string; altPhone: string; email: string; gstin: string; owner: string
-  currency: string; deliveryDays: number
+  currency: string
 }
 
 /** Shop staff: the same personal details as a customer, plus their job and salary. salary is per month. */

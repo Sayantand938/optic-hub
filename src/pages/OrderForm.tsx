@@ -6,16 +6,16 @@ import { Field, FormSection, IconButton, KebabMenu, NotFound, RxFields, STATUS_I
 import { Select } from '../Select'
 import { FramePicker, LensPicker } from '../ProductPickers'
 import { QuickCustomer } from '../QuickCustomer'
-import { emptyPrescription, fullName, isoDate, money, nextShopNo, totals, uid } from '../utils'
-import { ORDER_STATUSES, type Data, type Order, type OrderItem, type OrderStatus } from '../types'
+import { emptyPrescription, fullName, groupItems, isoDate, money, nextShopNo, totals, uid, withStatus } from '../utils'
+import { ORDER_STATUSES, type Data, type Order, type OrderItem, type OrderStatus, type Payment } from '../types'
 
 const nextNumber = (data: Data) => Math.max(1000, ...data.orders.map((o) => o.number)) + 1
 
 const blank = (data: Data, customerId = ''): Order => ({
   id: uid(), number: nextNumber(data),
-  customerId, consultantId: '', date: isoDate(), dueDate: isoDate(data.settings.deliveryDays),
+  customerId, consultantId: '', date: isoDate(), deliveredOn: '',
   items: [], discount: 0, taxRate: 0, shopNo: nextShopNo(data.orders),
-  advance: 0, status: 'Pending', notes: '',
+  payments: [], status: 'Pending', notes: '',
   prescription: structuredClone(data.customers.find((c) => c.id === customerId)?.prescription ?? emptyPrescription()),
 })
 
@@ -44,8 +44,10 @@ export default function OrderForm() {
     const pre = params.get('customer') ?? ''
     return blank(data, data.customers.some((c) => c.id === pre) ? pre : '')
   })
-  // A frame or lens being added; it joins the order once confirmed.
-  const [adding, setAdding] = useState<'frame' | 'lens' | null>(null)
+  // A frame or lens being added (to an eyewear when set is given); it joins the order once confirmed.
+  const [adding, setAdding] = useState<{ kind: 'frame' | 'lens'; set?: string } | null>(null)
+  // An eyewear that has been started but has no confirmed frame or lens yet.
+  const [newSet, setNewSet] = useState<string | null>(null)
   // What was typed in the customer search when "Add new customer" was tapped.
   const [quickAdd, setQuickAdd] = useState<string | null>(null)
   const back = { back: '/orders', backLabel: 'Back to orders' }
@@ -67,20 +69,70 @@ export default function OrderForm() {
   const set = (patch: Partial<Order>) => setO((x) => x && { ...x, ...patch })
   const setItem = (i: number, patch: Partial<OrderItem>) => set({ items: o.items.map((it, n) => (n === i ? { ...it, ...patch } : it)) })
   const sum = totals(o)
-  // Frame and lens lines come from the pickers; everything else is a free-text "other item".
-  const products = o.items.map((item, i) => ({ item, i })).filter((x) => x.item.kind)
+  const over = Math.max(0, Math.round((sum.paid - sum.total) * 100) / 100)
+  const setPayment = (n: number, patch: Partial<Payment>) => set({ payments: o.payments.map((p, k) => (k === n ? { ...p, ...patch } : p)) })
+  // A new payment is dated today and starts at what is still due; both can be changed.
+  const addPayment = () => set({ payments: [...o.payments, { id: uid(), date: isoDate(), amount: sum.balance, note: '' }] })
+  // Frames and lenses come from the pickers, either together as an eyewear or on their own;
+  // everything else is a free-text "other item".
+  const groups = groupItems(o.items)
+  const eyewear = groups.filter((g) => g.type === 'eyewear')
   const others = o.items.map((item, i) => ({ item, i })).filter((x) => !x.item.kind)
-  const count = (k: 'frame' | 'lens') => products.filter((x) => x.item.kind === k).length
-  // Each frame and lens is numbered within its kind once there is more than one.
-  const titleOf = (n: number) => {
-    const k = o.items[n].kind!, label = k === 'frame' ? 'Frame' : 'Lens'
-    return count(k) > 1 ? `${label} ${products.filter((x) => x.item.kind === k && x.i <= n).length}` : label
+  const pendingSet = newSet && !eyewear.some((g) => g.set === newSet) ? newSet : null
+  // A frame or lens on its own is numbered once there is more than one of that kind.
+  const singleTitle = (n: number) => {
+    const k = o.items[n].kind!
+    const same = o.items.map((x, i) => ({ x, i })).filter(({ x }) => x.kind === k && !x.set)
+    const label = k === 'frame' ? 'Frame only' : 'Lens only'
+    return same.length > 1 ? `${label} ${same.findIndex(({ i }) => i === n) + 1}` : label
   }
-  // Frames and lenses stay above the other items, in the order they were added.
+  const updateAt = (i: number, it: OrderItem) => set({ items: o.items.map((x, n) => (n === i ? it : x)) })
+  const removeAt = (i: number) => set({ items: o.items.filter((_, n) => n !== i) })
+  // Frames and lenses stay above the other items, in the order they were added; a set's frame comes before its lens.
   const addProduct = (item: OrderItem) => {
-    const at = products.length ? products[products.length - 1].i + 1 : 0
-    set({ items: [...o.items.slice(0, at), item, ...o.items.slice(at)] })
-    setAdding(null)
+    const sid = adding?.set
+    const partner = sid ? o.items.findIndex((x) => x.set === sid) : -1
+    let last = -1
+    o.items.forEach((x, i) => { if (x.kind) last = i })
+    const at = partner >= 0 ? partner + (item.kind === 'lens' ? 1 : 0) : last + 1
+    set({ items: [...o.items.slice(0, at), sid ? { ...item, set: sid, qty: 1 } : item, ...o.items.slice(at)] })
+    // After the frame of an eyewear, go straight on to its lens.
+    if (sid && item.kind === 'frame' && !o.items.some((x) => x.set === sid && x.kind === 'lens')) setAdding({ kind: 'lens', set: sid })
+    else { setAdding(null); setNewSet(null) }
+  }
+  const cancelAdding = () => { setAdding(null); setNewSet(null) }
+  const startEyewear = () => { const sid = uid(); setNewSet(sid); setAdding({ kind: 'frame', set: sid }) }
+
+  const picker = (kind: 'frame' | 'lens', props: { key: string; title?: string; item?: OrderItem; inSet?: boolean; onSave: (it: OrderItem) => void; onRemove: () => void; onCancel?: () => void }) =>
+    kind === 'frame' ? <FramePicker {...props} cur={cur} /> : <LensPicker {...props} cur={cur} catalogue={data.lenses} />
+
+  const eyewearBox = (sid: string, no: number, parts: { frame?: { item: OrderItem; i: number }; lens?: { item: OrderItem; i: number } }) => {
+    const lines = [parts.frame, parts.lens].filter(Boolean) as { item: OrderItem; i: number }[]
+    const total = lines.reduce((t, p) => t + p.item.price * p.item.qty, 0)
+    const slot = (k: 'frame' | 'lens') => {
+      const part = parts[k]
+      if (part) return picker(k, { key: part.item.id ?? `${sid}-${k}`, item: part.item, title: k === 'frame' ? 'Frame' : 'Lens', inSet: true,
+        onSave: (it) => updateAt(part.i, { ...it, set: sid, qty: 1 }), onRemove: () => removeAt(part.i) })
+      if (adding?.set === sid && adding.kind === k) return picker(k, { key: `new-${sid}-${k}`, inSet: true, onSave: addProduct, onRemove: cancelAdding, onCancel: cancelAdding })
+      return (
+        <button key={`add-${k}`} type="button" className="btn product-add" disabled={!!adding} onClick={() => setAdding({ kind: k, set: sid })}>
+          {k === 'frame' ? <Glasses aria-hidden="true" /> : <Sparkles aria-hidden="true" />}Add the {k} for this eyewear
+        </button>
+      )
+    }
+    return (
+      <section key={'set-' + sid} className="eyewear-set" aria-label={`Eyewear ${no}`}>
+        <header>
+          <Glasses aria-hidden="true" />
+          <div><b>Eyewear {no}</b><small>Frame and lens</small></div>
+          {total > 0 && <span className="eyewear-total">{money(total, cur)}</span>}
+          {lines.length > 0 && <IconButton icon={Trash2} label={`Remove eyewear ${no}`}
+            onClick={() => confirm(`Remove eyewear ${no}, with its frame and lens?`) && set({ items: o.items.filter((x) => x.set !== sid) })} />}
+        </header>
+        {slot('frame')}
+        {slot('lens')}
+      </section>
+    )
   }
   const MoneyIcon = cur === 'INR' ? IndianRupee : Wallet
 
@@ -92,7 +144,10 @@ export default function OrderForm() {
   function save(e: FormEvent) {
     e.preventDefault()
     if (!o) return
-    if (o.items.length === 0) return alert('Add a frame, a lens or another item before saving the order.')
+    if (o.items.length === 0) return alert('Add an eyewear, a frame, a lens or another item before saving the order.')
+    // An eyewear is always a frame with its lens.
+    const half = eyewear.find((g) => !g.frame || !g.lens)
+    if (half) return alert(`Eyewear ${half.no} has no ${half.frame ? 'lens' : 'frame'} yet. Add it, or remove the eyewear.`)
     done.current = true
     const rx = structuredClone(o.prescription)
     setData((d) => ({
@@ -157,11 +212,16 @@ export default function OrderForm() {
               onChange={(consultantId) => set({ consultantId })} />
           </Field>
           <Field label="Order date"><input type="date" required value={o.date} onChange={(e) => set({ date: e.target.value })} /></Field>
-          <Field label="Delivery date"><input type="date" required min={o.date} value={o.dueDate} onChange={(e) => set({ dueDate: e.target.value })} /></Field>
           <Field label="Status">
-            <Select label="Status" value={o.status} onChange={(status) => set({ status })}
+            <Select label="Status" value={o.status} onChange={(status) => setO((x) => x && withStatus(x, status))}
               options={ORDER_STATUSES.map((s) => ({ value: s, label: s, icon: STATUS_ICONS[s], tone: statusClass(s) }))} />
           </Field>
+          {/* Only a delivered order has a delivery date: the day it was handed over. */}
+          {o.status === 'Delivered' && (
+            <Field label="Delivery date *">
+              <input type="date" required min={o.date} max={isoDate()} value={o.deliveredOn} onChange={(e) => set({ deliveredOn: e.target.value })} />
+            </Field>
+          )}
         </FormSection>
 
         <FormSection title="Prescription" icon={Eye}>
@@ -177,18 +237,17 @@ export default function OrderForm() {
 
         <FormSection title="Items" icon={ShoppingBag}>
           <div className="product-pickers wide">
-            {products.map(({ item, i }) => {
-              const props = { key: item.id ?? `${o.id}-${i}`, item, title: titleOf(i), cur,
-                onSave: (it: OrderItem) => set({ items: o.items.map((x, n) => (n === i ? it : x)) }),
-                onRemove: () => set({ items: o.items.filter((_, n) => n !== i) }) }
-              return item.kind === 'frame' ? <FramePicker {...props} /> : <LensPicker {...props} catalogue={data.lenses} />
-            })}
-            {adding === 'frame' && <FramePicker key="new-frame" cur={cur} onSave={addProduct} onRemove={() => setAdding(null)} onCancel={() => setAdding(null)} />}
-            {adding === 'lens' && <LensPicker key="new-lens" catalogue={data.lenses} cur={cur} onSave={addProduct} onRemove={() => setAdding(null)} onCancel={() => setAdding(null)} />}
+            {groups.map((g) => g.type === 'eyewear'
+              ? eyewearBox(g.set, g.no, g)
+              : g.item.kind && picker(g.item.kind, { key: g.item.id ?? `${o.id}-${g.i}`, item: g.item, title: singleTitle(g.i),
+                onSave: (it) => updateAt(g.i, it), onRemove: () => removeAt(g.i) }))}
+            {pendingSet && eyewearBox(pendingSet, eyewear.length + 1, {})}
+            {adding && !adding.set && picker(adding.kind, { key: 'new-' + adding.kind, onSave: addProduct, onRemove: cancelAdding, onCancel: cancelAdding })}
             {!adding && (
               <div className="product-add-row">
-                <button type="button" className="btn product-add" onClick={() => setAdding('frame')}><Glasses aria-hidden="true" />{count('frame') ? 'Add another frame' : 'Add frame'}</button>
-                <button type="button" className="btn product-add" onClick={() => setAdding('lens')}><Sparkles aria-hidden="true" />{count('lens') ? 'Add another lens' : 'Add lens'}</button>
+                <button type="button" className="btn product-add eyewear-add" onClick={startEyewear}><Glasses aria-hidden="true" />Add eyewear <span className="muted">(frame and lens)</span></button>
+                <button type="button" className="btn product-add" onClick={() => setAdding({ kind: 'frame' })}><Glasses aria-hidden="true" />Frame only</button>
+                <button type="button" className="btn product-add" onClick={() => setAdding({ kind: 'lens' })}><Sparkles aria-hidden="true" />Lens only</button>
               </div>
             )}
           </div>
@@ -212,11 +271,35 @@ export default function OrderForm() {
         <FormSection title="Payment" icon={MoneyIcon}>
           <Field label="Discount"><input type="number" min="0" max={sum.subtotal} step="0.01" value={o.discount || ''} onChange={(e) => set({ discount: Number(e.target.value) })} /></Field>
           <Field label="Tax %"><input type="number" min="0" max="100" step="0.01" value={o.taxRate} onChange={(e) => set({ taxRate: Number(e.target.value) })} /></Field>
-          <Field label="Amount paid"><input type="number" min="0" max={sum.total} step="0.01" value={o.advance || ''} onChange={(e) => set({ advance: Number(e.target.value) })} /></Field>
+          <div className="payments wide">
+            <h3>Payments <span className="muted">{o.payments.length ? `${o.payments.length} so far` : 'none yet'}</span></h3>
+            {o.payments.length > 0 && (
+              <ol className="payment-list">
+                {o.payments.map((p, n) => (
+                  <li key={p.id}>
+                    <span className="payment-no" aria-hidden="true">{n + 1}</span>
+                    <label><span>Date</span>
+                      <input type="date" required value={p.date} min={o.date} max={isoDate()} aria-label={`Payment ${n + 1} date`} onChange={(e) => setPayment(n, { date: e.target.value })} /></label>
+                    <label><span>Amount</span>
+                      <input type="number" required min="0.01" step="0.01" inputMode="decimal" value={p.amount || ''} aria-label={`Payment ${n + 1} amount`}
+                        ref={(el) => el?.setCustomValidity(over > 0 && n === o.payments.length - 1 ? `Payments add up to ${money(over, cur)} more than the total.` : '')}
+                        onChange={(e) => setPayment(n, { amount: Number(e.target.value) })} /></label>
+                    <label className="payment-note"><span>Note (optional)</span>
+                      <input value={p.note} placeholder="Cash, UPI, card…" aria-label={`Payment ${n + 1} note`} onChange={(e) => setPayment(n, { note: e.target.value })} /></label>
+                    <IconButton icon={X} label={`Remove payment ${n + 1}`} onClick={() => set({ payments: o.payments.filter((_, k) => k !== n) })} />
+                  </li>
+                ))}
+              </ol>
+            )}
+            <button type="button" className="btn" onClick={addPayment}><Plus aria-hidden="true" />
+              {o.payments.length ? 'Add another payment' : 'Add a payment'}{sum.balance > 0 && <span className="muted">&nbsp;({money(sum.balance, cur)} due)</span>}</button>
+            {over > 0 && <p className="field-hint bad">Payments add up to {money(over, cur)} more than the total.</p>}
+          </div>
           <div className="summary wide">
             <span>Subtotal <b>{money(sum.subtotal, cur)}</b></span>
             {o.taxRate > 0 && <span>Tax <b>{money(sum.tax, cur)}</b></span>}
             <span>Total <b>{money(sum.total, cur)}</b></span>
+            <span>Paid <b>{money(sum.paid, cur)}</b></span>
             <span>Balance <b>{money(sum.balance, cur)}</b></span>
           </div>
         </FormSection>

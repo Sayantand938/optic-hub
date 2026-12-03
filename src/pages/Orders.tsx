@@ -81,7 +81,6 @@ export default function Orders() {
           {rows.slice(0, limit).map((o) => {
             const c = customer(o.customerId)
             const t = totals(o)
-            const late = o.dueDate < today && (o.status === 'Pending' || o.status === 'In Lab')
             const Icon = STATUS_ICONS[o.status]
             return (
               <li key={o.id} className={'panel record ' + statusClass(o.status)}>
@@ -100,7 +99,7 @@ export default function Orders() {
                 </div>
                 <p className="record-items"><Glasses aria-hidden="true" />{o.items.map((i) => i.description).filter(Boolean).join(', ') || 'No items'}</p>
                 <dl className="record-figures">
-                  <div><dt>{late ? 'Overdue since' : 'Due'}</dt><dd className={late ? 'late' : ''}>{formatDate(o.dueDate)}</dd></div>
+                  {o.deliveredOn ? <div><dt>Delivered</dt><dd>{formatDate(o.deliveredOn)}</dd></div> : <div><dt>Ordered</dt><dd>{formatDate(o.date)}</dd></div>}
                   <div><dt>Total</dt><dd>{money(t.total, cur)}</dd></div>
                   <div><dt>Balance</dt><dd className={t.balance > 0 ? 'owing' : 'paid'}>{t.balance > 0 ? money(t.balance, cur) : 'Paid'}</dd></div>
                 </dl>

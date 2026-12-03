@@ -21,13 +21,17 @@ const round = (n: number) => Math.round(n * 100) / 100
 /** Next shop order number: 1 for the very first order, then one more than the highest so far. */
 export const nextShopNo = (orders: { shopNo: number }[]) => Math.max(0, ...orders.map((o) => o.shopNo || 0)) + 1
 
-export function totals(o: Pick<Order, 'items' | 'discount' | 'taxRate' | 'advance' | 'status'>) {
+/** Total received so far, across all payments. */
+export const paidOf = (o: Pick<Order, 'payments'>) => round(o.payments.reduce((s, p) => s + (p.amount || 0), 0))
+
+export function totals(o: Pick<Order, 'items' | 'discount' | 'taxRate' | 'payments' | 'status'>) {
   const subtotal = round(o.items.reduce((s, i) => s + i.qty * i.price, 0))
   const taxable = Math.max(0, subtotal - o.discount)
   const tax = round((taxable * o.taxRate) / 100)
   const total = round(taxable + tax)
-  const balance = o.status === 'Cancelled' ? 0 : round(Math.max(0, total - o.advance))
-  return { subtotal, tax, total, balance }
+  const paid = paidOf(o)
+  const balance = o.status === 'Cancelled' ? 0 : round(Math.max(0, total - paid))
+  return { subtotal, tax, total, paid, balance }
 }
 
 export const emptyLens = (): Lens => ({ sph: '', cyl: '', axis: '', va: '' })
@@ -89,3 +93,25 @@ export const cleanPhone = (v: string) => v.replace(/(?!^\+)[^0-9]/g, '')
 /** Search that ignores case and spaces, so "9900155667" finds "99001 55667" and the other way round. */
 const squash = (v: string) => v.toLowerCase().replace(/[\s-]+/g, '')
 export const matches = (text: string, query: string) => squash(text).includes(squash(query))
+
+/** One eyewear (a frame with its lenses), a frame or lens sold on its own, or any other item. */
+export type ItemGroup<T extends { set?: string; kind?: 'frame' | 'lens' }> =
+  | { type: 'eyewear'; set: string; no: number; frame?: { item: T; i: number }; lens?: { item: T; i: number } }
+  | { type: 'single'; item: T; i: number }
+
+/** Groups order lines into eyewear sets and single items, keeping the order lines were added in. */
+export function groupItems<T extends { set?: string; kind?: 'frame' | 'lens' }>(items: T[]): ItemGroup<T>[] {
+  const out: ItemGroup<T>[] = []
+  const sets = new Map<string, Extract<ItemGroup<T>, { type: 'eyewear' }>>()
+  items.forEach((item, i) => {
+    if (!item.set || !item.kind) return void out.push({ type: 'single', item, i })
+    let g = sets.get(item.set)
+    if (!g) { g = { type: 'eyewear', set: item.set, no: sets.size + 1 }; sets.set(item.set, g); out.push(g) }
+    g[item.kind] = { item, i }
+  })
+  return out
+}
+
+/** Changing status: delivering an order records today as its delivery date (editable on the form); any other status clears it. */
+export const withStatus = <T extends { status: string; deliveredOn: string }>(o: T, status: T['status']): T =>
+  ({ ...o, status, deliveredOn: status === 'Delivered' ? o.deliveredOn || isoDate() : '' })

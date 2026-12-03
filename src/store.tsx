@@ -1,7 +1,7 @@
 import { DEFAULT_LENSES } from './lensCatalogue'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { AGE_GROUPS, GENDERS, SALUTATIONS, type Consultant, type Customer, type Data, type LensProduct, type Person, type Prescription, type Staff } from './types'
-import { cleanPhone, emptyEye, emptyLens, emptyPrescription } from './utils'
+import { cleanPhone, emptyEye, isoDate, emptyLens, emptyPrescription } from './utils'
 import { seed } from './seed'
 
 const KEY = 'optical-shop-data-v1'
@@ -40,7 +40,17 @@ function prescription(p: any): Prescription {
 }
 
 /** The default tax setting was removed; each order keeps its own tax %. */
-const withoutTax = ({ taxRate: _, ...s }: any) => s
+const withoutTax = ({ taxRate: _, deliveryDays: __, ...s }: any) => s
+
+// Orders used to carry a planned delivery date; now only delivered orders have a date, the day they were handed over.
+const deliveredOn = (o: any) => o.status !== 'Delivered' ? '' : str(o.deliveredOn) || (o.dueDate ? (o.dueDate > isoDate() ? isoDate() : o.dueDate) : '')
+// Orders used to keep one "amount paid"; it becomes a single payment on the order date.
+const withoutDue = ({ dueDate: _, advance, ...o }: any) => ({
+  ...o,
+  payments: Array.isArray(o.payments)
+    ? o.payments.map((p: any, i: number) => ({ id: str(p.id) || `${o.id}-p${i}`, date: str(p.date) || str(o.date), amount: Number(p.amount) || 0, note: str(p.note) }))
+    : Number(advance) > 0 ? [{ id: `${o.id}-p0`, date: str(o.date), amount: Number(advance), note: '' }] : [],
+})
 
 /** Orders saved before shop order numbers existed get 1, 2, 3… in the order they were placed (after any that have one). */
 function withShopNumbers(orders: any[]) {
@@ -60,10 +70,10 @@ export function normalize(d: Data): Data {
     customers: d.customers.map((c: any): Customer => ({
       id: c.id, createdAt: c.createdAt ?? '', prescription: prescription(c.prescription), notes: c.notes ?? '', ...person(c),
     })),
-    orders: withShopNumbers(d.orders.map((o: any) => ({ ...o, prescription: prescription(o.prescription) }))),
+    orders: withShopNumbers(d.orders.map((o: any) => ({ ...withoutDue(o), deliveredOn: deliveredOn(o), prescription: prescription(o.prescription) }))),
     // Saved before the lens catalogue existed: start from the client's price list.
     lenses: Array.isArray(d.lenses) ? d.lenses.map(({ offer: _, ...l }: LensProduct & { offer?: string }) => l) : DEFAULT_LENSES,
-    drafts: (Array.isArray(d.drafts) ? d.drafts : []).map((o: any) => ({ ...o, prescription: prescription(o.prescription), updatedAt: str(o.updatedAt), shopNo: Number(o.shopNo) || 0 })),
+    drafts: (Array.isArray(d.drafts) ? d.drafts : []).map((o: any) => ({ ...withoutDue(o), deliveredOn: deliveredOn(o), prescription: prescription(o.prescription), updatedAt: str(o.updatedAt), shopNo: Number(o.shopNo) || 0 })),
     // Saved before staff existed: start with none.
     staff: (Array.isArray(d.staff) ? d.staff : []).map((s: any): Staff => ({
       id: s.id, ...person(s), designation: str(s.designation), salary: Number(s.salary) || 0, joinedOn: str(s.joinedOn),

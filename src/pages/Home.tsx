@@ -27,10 +27,9 @@ export default function Home() {
   const s = data.settings
   const today = isoDate()
   const open = data.orders.filter((o) => o.status === 'Pending' || o.status === 'In Lab')
-  const overdue = open.filter((o) => o.dueDate < today).length
   const ready = data.orders.filter((o) => o.status === 'Ready').length
   const placedToday = data.orders.filter((o) => o.date === today).length
-  const dueToday = open.filter((o) => o.dueDate === today).length
+  const deliveredToday = data.orders.filter((o) => o.deliveredOn === today).length
   const phones = [s.phone, s.altPhone].filter(Boolean)
 
   const groups: { title: string; tiles: Tile[] }[] = [
@@ -40,7 +39,7 @@ export default function Home() {
         data.drafts.length
           ? { to: '/orders', label: 'New order', note: `${data.drafts.length} ${data.drafts.length === 1 ? 'draft' : 'drafts'} to finish`, icon: ClipboardPlus }
           : { to: '/orders/new', label: 'New order', note: 'Start a bill', icon: ClipboardPlus },
-        { to: '/orders', label: 'Orders', note: `${open.length} open, ${ready} ready`, icon: ReceiptText, alert: overdue ? `${overdue} overdue` : undefined },
+        { to: '/orders', label: 'Orders', note: `${open.length} open, ${ready} ready`, icon: ReceiptText },
         { to: '/order-book', label: 'Order book', note: `${placedToday} placed today`, icon: BookOpenText },
       ],
     },
@@ -65,7 +64,7 @@ export default function Home() {
 
   const stats = [
     { label: 'Placed today', value: placedToday, to: `/order-book?date=${today}` },
-    { label: 'Due today', value: dueToday, to: `/order-book?date=${today}&by=delivery` },
+    { label: 'Delivered today', value: deliveredToday, to: `/order-book?date=${today}&by=delivery` },
     { label: 'Ready for pickup', value: ready, to: '/orders?status=Ready' },
   ]
 

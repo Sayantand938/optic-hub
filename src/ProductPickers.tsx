@@ -60,8 +60,10 @@ function Shell({ title, icon: Icon, children }: { title: string; icon: LucideIco
 }
 
 /** Frame details, as on the shop's selection sheet. */
-export function FramePicker({ item, title = 'Frame', cur, onSave, onRemove, onCancel }: {
+export function FramePicker({ inSet, item, title = 'Frame', cur, onSave, onRemove, onCancel }: {
   /** Missing for a frame being added: the picker then starts open. */
+  /** Part of an eyewear: one of each, so no quantity. */
+  inSet?: boolean
   item?: OrderItem; title?: string; cur: string; onSave: (item: OrderItem) => void; onRemove: () => void; onCancel?: () => void
 }) {
   const [open, setOpen] = useState(!item)
@@ -94,7 +96,7 @@ export function FramePicker({ item, title = 'Frame', cur, onSave, onRemove, onCa
   )
 
   return (
-    <Shell title={item ? title : 'New frame'} icon={Glasses}>
+    <Shell title={item ? title : inSet ? 'Frame' : 'New frame'} icon={Glasses}>
       <div className="form product-form" onKeyDown={noSubmit}>
         <Field label="Brand name and model no." wide><input autoFocus value={f.model} placeholder="e.g. Ray-Ban RB5154" onChange={(e) => set({ model: e.target.value })} /></Field>
         <Field label="Gender"><Select label="Gender" placeholder="Select gender" value={f.gender} options={opts(FRAME_GENDERS)} onChange={(gender) => set({ gender })} /></Field>
@@ -105,7 +107,7 @@ export function FramePicker({ item, title = 'Frame', cur, onSave, onRemove, onCa
         <Field label="Warranty"><Select label="Warranty" placeholder="Select warranty" value={f.warranty} options={opts(FRAME_WARRANTIES)} onChange={(warranty) => set({ warranty })} /></Field>
         <Field label="MRP"><input type="number" min="0" step="1" inputMode="decimal" value={mrp} onChange={(e) => setMrp(e.target.value)} /></Field>
         <Field label="Selling price"><input type="number" min="0" step="1" inputMode="decimal" value={price} placeholder={mrp || ''} onChange={(e) => setPrice(e.target.value)} /></Field>
-        <Field label="Quantity"><input type="number" min="1" step="1" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} /></Field>
+        {!inSet && <Field label="Quantity"><input type="number" min="1" step="1" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} /></Field>}
         <Field label="Frame details (printed on the bill)" wide>
           <textarea rows={2} value={specs} onChange={(e) => setSpecs(e.target.value)} placeholder="Filled in from the choices above; you can change it" />
         </Field>
@@ -120,8 +122,10 @@ export function FramePicker({ item, title = 'Frame', cur, onSave, onRemove, onCa
 }
 
 /** Lens from the catalogue, narrowed by type, material, coating and index. Every field stays editable after picking. */
-export function LensPicker({ item, title = 'Lens', catalogue, cur, onSave, onRemove, onCancel }: {
+export function LensPicker({ inSet, item, title = 'Lens', catalogue, cur, onSave, onRemove, onCancel }: {
   /** Missing for a lens being added: the picker then starts open. */
+  /** Part of an eyewear: one of each, so no quantity. */
+  inSet?: boolean
   item?: OrderItem; title?: string; catalogue: LensProduct[]; cur: string; onSave: (item: OrderItem) => void; onRemove: () => void; onCancel?: () => void
 }) {
   const [open, setOpen] = useState(!item)
@@ -175,7 +179,7 @@ export function LensPicker({ item, title = 'Lens', catalogue, cur, onSave, onRem
   )
 
   return (
-    <Shell title={item ? title : 'New lens'} icon={Sparkles}>
+    <Shell title={item ? title : inSet ? 'Lens' : 'New lens'} icon={Sparkles}>
       <div className="form product-form" onKeyDown={noSubmit}>
         {filterField('type', 'Lens type', 'All types')}
         {filterField('material', 'Lens material', 'All materials')}
@@ -189,7 +193,7 @@ export function LensPicker({ item, title = 'Lens', catalogue, cur, onSave, onRem
         <Field label="Lens name" wide><input value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="MRP"><input type="number" min="0" step="1" inputMode="decimal" value={mrp} onChange={(e) => setMrp(e.target.value)} /></Field>
         <Field label="Selling price"><input type="number" min="0" step="1" inputMode="decimal" value={price} placeholder={mrp || ''} onChange={(e) => setPrice(e.target.value)} /></Field>
-        <Field label="Quantity"><input type="number" min="1" step="1" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} /></Field>
+        {!inSet && <Field label="Quantity"><input type="number" min="1" step="1" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} /></Field>}
         <Field label="Lens details (printed on the bill)" wide><textarea rows={2} value={specs} onChange={(e) => setSpecs(e.target.value)} /></Field>
         <div className="product-buttons wide">
           <button type="button" className="btn" onClick={clear}>Clear</button>

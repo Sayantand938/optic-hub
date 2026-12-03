@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Check, Copy, Glasses, MessageCircle, MessageSquareText, Pencil, Printer, Share2 } from 'lucide-react'
 import { useStore } from '../store'
 import { AxisDial, Chips, NotFound, powerClass, SubPageHeader } from '../components'
-import { formatDate, fullName, money, nearSph, pdTotal, totals } from '../utils'
-import type { Customer, Eye, Order, Settings } from '../types'
+import { formatDate, fullName, groupItems, money, nearSph, pdTotal, totals } from '../utils'
+import type { Customer, Eye, Order, OrderItem, Settings } from '../types'
 
 type Format = 'a4' | 'a5' | 'receipt'
 const PAGE_RULES: Record<Format, string> = {
@@ -40,18 +40,24 @@ function invoiceText(s: Settings, o: Order, c: Customer | undefined) {
     c ? `Dear ${fullName(c)},` : '',
     'Thank you for your order.',
     '',
-    ...o.items.flatMap((i) => [
-      `${i.kind === 'frame' ? 'Frame: ' : i.kind === 'lens' ? 'Lens: ' : ''}${i.description} x${i.qty}: ${m(i.qty * i.price)}${i.mrp && i.mrp > i.price ? ` (MRP ${m(i.qty * i.mrp)})` : ''}`,
-      ...(i.specs ? [`  ${i.specs}`] : []),
-    ]),
+    ...groupItems(o.items).flatMap((g) => {
+      const line = (i: OrderItem, pad = '') => [
+        `${pad}${i.kind === 'frame' ? 'Frame: ' : i.kind === 'lens' ? 'Lens: ' : ''}${i.description} x${i.qty}: ${m(i.qty * i.price)}${i.mrp && i.mrp > i.price ? ` (MRP ${m(i.qty * i.mrp)})` : ''}`,
+        ...(i.specs ? [`${pad}  ${i.specs}`] : []),
+      ]
+      if (g.type === 'single') return line(g.item)
+      const parts = [g.frame, g.lens].filter((p) => p !== undefined)
+      return [`Eyewear ${g.no}: ${m(parts.reduce((t, p) => t + p.item.qty * p.item.price, 0))}`, ...parts.flatMap((p) => line(p.item, '  '))]
+    }),
     o.discount ? `Discount: -${m(o.discount)}` : '',
     t.tax ? `Tax (${o.taxRate}%): ${m(t.tax)}` : '',
     `*Total: ${m(t.total)}*`,
     savings(o) + o.discount > 0 ? `You saved ${m(savings(o) + o.discount)}` : '',
-    `Paid: ${m(Math.min(o.advance, t.total))}`,
+    ...o.payments.map((p) => `Paid ${formatDate(p.date)}${p.note ? ` (${p.note})` : ''}: ${m(p.amount)}`),
+    o.payments.length > 1 ? `Total paid: ${m(t.paid)}` : '',
     t.balance > 0 ? `*Balance due: ${m(t.balance)}*` : 'Fully paid',
     '',
-    o.status === 'Cancelled' ? 'This order is cancelled.' : `Delivery: ${formatDate(o.dueDate)} (${o.status})`,
+    o.status === 'Cancelled' ? 'This order is cancelled.' : o.deliveredOn ? `Delivered on ${formatDate(o.deliveredOn)}` : `Status: ${o.status}`,
     ...(rx.length ? ['', 'Prescription', ...rx] : []),
     o.prescription.medicine.trim() ? `Medicine: ${o.prescription.medicine.trim()}` : '',
     '',
@@ -84,7 +90,7 @@ export default function Invoice() {
   const t = totals(order)
   const m = (n: number) => money(n, settings.currency)
   const rx = order.prescription
-  const paid = Math.min(order.advance, t.total)
+  const paid = Math.min(t.paid, t.total)
   const saved = savings(order) + order.discount
   const text = invoiceText(settings, order, customer)
   const phone = customer ? dialable(customer.phone, settings.currency) : ''
@@ -149,7 +155,7 @@ export default function Invoice() {
               <div><dt>Order no.</dt><dd>{order.shopNo}</dd></div>
               <div><dt>Invoice no.</dt><dd>#{order.number}</dd></div>
               <div><dt>Date</dt><dd>{formatDate(order.date)}</dd></div>
-              <div><dt>Delivery</dt><dd>{formatDate(order.dueDate)}</dd></div>
+              {order.deliveredOn && <div><dt>Delivered</dt><dd>{formatDate(order.deliveredOn)}</dd></div>}
             </dl>
           </div>
         </header>
@@ -196,18 +202,30 @@ export default function Invoice() {
         <table className="inv-items">
           <thead><tr><th className="inv-n">#</th><th>Item</th><th className="num">Qty</th><th className="num">Rate</th><th className="num">Amount</th></tr></thead>
           <tbody>
-            {order.items.map((i, n) => (
-              <tr key={n}>
-                <td className="inv-n">{n + 1}</td>
-                <td>
-                  <span className="inv-item">{i.description}{i.kind && <span className="muted"> ({i.kind === 'frame' ? 'Frame' : 'Lens'})</span>}</span>
-                  {i.specs && <small className="inv-spec">{i.specs}</small>}
-                </td>
-                <td className="num">{i.qty}</td>
-                <td className="num">{i.mrp && i.mrp > i.price && <s className="inv-mrp">{m(i.mrp)}</s>}{m(i.price)}</td>
-                <td className="num">{m(i.qty * i.price)}</td>
-              </tr>
-            ))}
+            {groupItems(order.items).map((g, n) => {
+              const row = (i: OrderItem, key: string, no: string, part?: boolean) => (
+                <tr key={key} className={part ? 'inv-part' : undefined}>
+                  <td className="inv-n">{no}</td>
+                  <td>
+                    <span className="inv-item">{i.description}{i.kind && <span className="muted"> ({i.kind === 'frame' ? 'Frame' : 'Lens'})</span>}</span>
+                    {i.specs && <small className="inv-spec">{i.specs}</small>}
+                  </td>
+                  <td className="num">{i.qty}</td>
+                  <td className="num">{i.mrp && i.mrp > i.price && <s className="inv-mrp">{m(i.mrp)}</s>}{m(i.price)}</td>
+                  <td className="num">{m(i.qty * i.price)}</td>
+                </tr>
+              )
+              if (g.type === 'single') return row(g.item, 'i' + g.i, String(n + 1))
+              const parts = [g.frame, g.lens].filter((p) => p !== undefined)
+              return [
+                <tr key={'set' + g.set} className="inv-set">
+                  <td className="inv-n">{n + 1}</td>
+                  <td colSpan={3}><b>Eyewear {g.no}</b> <span className="muted">(frame and lens)</span></td>
+                  <td className="num"><b>{m(parts.reduce((t, p) => t + p.item.qty * p.item.price, 0))}</b></td>
+                </tr>,
+                ...parts.map((p, k) => row(p.item, 'i' + p.i, `${n + 1}${'ab'[k]}`, true)),
+              ]
+            })}
           </tbody>
         </table>
 
@@ -226,7 +244,10 @@ export default function Invoice() {
             </> : order.taxRate > 0 && <><span>Tax ({order.taxRate}%)</span><span>{m(t.tax)}</span></>}
             <b>Total</b><b>{m(t.total)}</b>
             {saved > 0 && <><span className="inv-saved">You saved</span><span className="inv-saved">{m(saved)}</span></>}
-            <span>Paid</span><span>{m(paid)}</span>
+            {order.payments.length === 0 ? <><span>Paid</span><span>{m(0)}</span></> : order.payments.map((p) => (
+              <Fragment key={p.id}><span className="inv-pay">Paid {formatDate(p.date)}{p.note && ` (${p.note})`}</span><span className="inv-pay">{m(p.amount)}</span></Fragment>
+            ))}
+            {order.payments.length > 1 && <><span>Total paid</span><span>{m(paid)}</span></>}
             <b>Balance</b><b>{m(t.balance)}</b>
           </div>
         </div>

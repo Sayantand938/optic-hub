@@ -47,7 +47,7 @@ export default function App() {
   const { mode: theme, toggleMode: toggleTheme } = useTheme()
   const location = useLocation()
   const today = isoDate()
-  const overdue = data.orders.filter((o) => (o.status === 'Pending' || o.status === 'In Lab') && o.dueDate < today).length
+  const atLab = data.orders.filter((o) => o.status === 'In Lab').length
   const ready = data.orders.filter((o) => o.status === 'Ready').length
 
   useEffect(() => { window.scrollTo({ top: 0 }) }, [location.pathname])
@@ -73,7 +73,6 @@ export default function App() {
           {links.map(([to, label, Icon]) => (
             <NavLink key={to} to={to} end={to === '/'}>
               <span className="nav-icon"><Icon aria-hidden="true" />
-                {to === '/orders' && overdue > 0 && <span className="nav-badge" aria-label={`${overdue} overdue`}>{overdue}</span>}
               </span>
               <span>{label}</span>
             </NavLink>
@@ -83,7 +82,7 @@ export default function App() {
           <span className="pulse" aria-hidden="true" />
           <div>
             <b>{ready} ready for pickup</b>
-            <small>{overdue ? `${overdue} overdue at the lab` : 'Nothing overdue at the lab'}</small>
+            <small>{atLab ? `${atLab} at the lab` : 'Nothing at the lab'}</small>
           </div>
         </div>
       </aside>

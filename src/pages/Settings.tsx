@@ -84,7 +84,6 @@ export default function Settings() {
               { value: 'AED', label: 'AED', hint: 'UAE dirham' },
             ]} />
           </Field>
-          <Field label="Default delivery (days)"><input type="number" min="0" step="1" value={form.deliveryDays} onChange={(e) => set({ deliveryDays: Number(e.target.value) })} /></Field>
           <p className="form-hint wide">Used to fill in new orders; each order can still be changed.</p>
         </FormSection>
         <div className="form-actions"><button className="btn primary"><Save aria-hidden="true" />Save shop details</button></div>
