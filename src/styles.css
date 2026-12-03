@@ -1,8 +1,8 @@
 /* Digits and the rupee sign render in JetBrains Mono wherever they appear. */
-@font-face { font-family:'Digits'; font-weight:100 800; font-display:swap; unicode-range:U+0030-0039;
-  src:url('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2') format('woff2'); }
-@font-face { font-family:'Digits'; font-weight:100 800; font-display:swap; unicode-range:U+20B9;
-  src:url('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-ext-wght-normal.woff2') format('woff2'); }
+@font-face { font-family:'Shop Digits'; font-weight:100 900; font-display:swap; unicode-range:U+0030-0039;
+  src:url('/fonts/digits.woff2') format('woff2'); }
+@font-face { font-family:'Shop Digits'; font-weight:100 900; font-display:swap; unicode-range:U+20B9;
+  src:url('/fonts/digits-rupee.woff2') format('woff2'); }
 
 /* ───────────── Tokens ───────────── */
 :root {
@@ -21,7 +21,7 @@
   --shadow-lg:0 24px 60px -20px rgb(0 0 0 / .35);
   --glass:rgb(255 255 255 / .8);
   --r:16px; --ease:cubic-bezier(.2,.8,.2,1);
-  --sans:'Digits','Plus Jakarta Sans Variable',system-ui,sans-serif; --mono:'JetBrains Mono Variable',ui-monospace,monospace;
+  --sans:'Shop Digits','Plus Jakarta Sans Variable',system-ui,sans-serif; --mono:'JetBrains Mono Variable',ui-monospace,monospace;
 }
 :root[data-accent=cobalt] {
   --bg:#f3f5fa; --surface-2:#f7f8fc; --ink:#151b33; --muted:#5a6485; --faint:#8c94ae;
@@ -726,7 +726,7 @@ a.tl-body:focus-visible { outline:2px solid var(--brand); }
 .menu-tile-text { display:flex; flex-direction:column; min-width:0; line-height:1.3; }
 .menu-tile-text b { font-size:15px; }
 .menu-tile-text small { color:var(--muted); font-size:12.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.menu-tile-alert { position:absolute; top:10px; right:10px; display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:99px;
+.menu-tile-alert { margin-left:auto; flex:none; display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:99px;
   font-size:11.5px; font-weight:700; color:var(--minus); background:color-mix(in oklab, var(--minus) 12%, var(--surface)); }
 .menu-tile-alert .lucide { width:12px; height:12px; }
 
@@ -776,7 +776,7 @@ a.tl-body:focus-visible { outline:2px solid var(--brand); }
   .hero-art { width:170px; }
   .menu-tiles { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
   .menu-tile { flex-direction:column; align-items:flex-start; gap:10px; padding:14px; }
-  .menu-tile-alert { top:12px; right:12px; }
+  .menu-tile-alert { margin-left:0; }
 }
 @media (max-width:360px) {
   .hero-stats { gap:6px; } .hero-stats a { padding:10px; } .hero-stats b { font-size:20px; }
@@ -1037,3 +1037,8 @@ a.tl-body:focus-visible { outline:2px solid var(--brand); }
 @media (min-width:721px) { .quick-add { max-width:620px; margin:auto; border-radius:20px; } }
 .quick-add .picker-actions { position:sticky; bottom:calc(-20px - env(safe-area-inset-bottom)); margin:0 -20px calc(-20px - env(safe-area-inset-bottom));
   padding:12px 20px calc(16px + env(safe-area-inset-bottom)); background:var(--surface); border-top:1px solid var(--line); z-index:1; }
+/* Tiles on narrow screens or with large phone text: text and the overdue badge stay inside the tile */
+.menu-tile-text { max-width:100%; }
+.menu-tile-alert { max-width:100%; white-space:nowrap; }
+.menu-tile-text small { white-space:normal; }
+.menu-tile-alert { overflow:hidden; text-overflow:ellipsis; }
