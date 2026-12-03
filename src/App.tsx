@@ -9,6 +9,7 @@ import Customers from './pages/Customers'
 import Orders from './pages/Orders'
 import Consultants from './pages/Consultants'
 import Settings from './pages/Settings'
+import CustomerView from './pages/CustomerView'
 import CustomerForm from './pages/CustomerForm'
 import ConsultantForm from './pages/ConsultantForm'
 import OrderForm from './pages/OrderForm'
@@ -84,6 +85,7 @@ export default function App() {
             <Route path="/" element={<Dashboard />} />
             <Route path="/customers" element={<Customers />} />
             <Route path="/customers/new" element={<CustomerForm />} />
+            <Route path="/customers/:id" element={<CustomerView />} />
             <Route path="/customers/:id/edit" element={<CustomerForm />} />
             <Route path="/orders" element={<Orders />} />
             <Route path="/orders/new" element={<OrderForm />} />
