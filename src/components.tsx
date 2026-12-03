@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
 import { hueOf, initials, nearSph, pdTotal } from './utils'
 import { RxPicker, type RxKind } from './RxPicker'
+import { Select } from './Select'
 import { ArrowLeft, Ban, CircleCheck, SearchX, Clock, Eye as Eye_, FlaskConical, EllipsisVertical, Pill, Ruler, PackageCheck, Search as SearchIcon, X, type LucideIcon } from 'lucide-react'
 import { AGE_GROUPS, GENDERS, SALUTATIONS, type Eye, type OrderStatus, type Person, type Prescription } from './types'
 
@@ -204,10 +205,8 @@ export function PersonFields({ value, onChange, idPrefix }: { value: Person; onC
     <>
       <div className="name-row wide">
         <Field label="Salutation *">
-          <select required value={value.salutation} onChange={(e) => onChange({ salutation: e.target.value as Person['salutation'] })}>
-            <option value="" disabled>Select</option>
-            {SALUTATIONS.map((s) => <option key={s}>{s}</option>)}
-          </select>
+          <Select label="Salutation" required value={value.salutation} options={SALUTATIONS.map((s) => ({ value: s, label: s }))}
+            onChange={(salutation) => onChange({ salutation })} />
         </Field>
         <Field label="Name *"><input required autoFocus autoComplete="off" value={value.name} onChange={(e) => onChange({ name: e.target.value })} /></Field>
       </div>

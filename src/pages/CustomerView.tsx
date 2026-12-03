@@ -118,7 +118,7 @@ export default function CustomerView() {
                   <span className="tl-dot" aria-hidden="true"><Icon /></span>
                   <Link className="tl-body" to={`/orders/${o.id}/invoice`}>
                     <span className="tl-top">
-                      <b className="order-no">#{o.number}</b>
+                      <b className="order-no">No. {o.shopNo}</b>
                       <span className="tl-status">{o.status}</span>
                       <time dateTime={o.date}>{formatDate(o.date)}</time>
                     </span>

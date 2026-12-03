@@ -38,18 +38,29 @@ function prescription(p: any): Prescription {
   return { right: eye(p.right), left: eye(p.left), pd: str(p.pd), pdRight: str(p.pdRight), pdLeft: str(p.pdLeft), medicine: str(p.medicine) }
 }
 
+/** The default tax setting was removed; each order keeps its own tax %. */
+const withoutTax = ({ taxRate: _, ...s }: any) => s
+
+/** Orders saved before shop order numbers existed get 1, 2, 3… in the order they were placed (after any that have one). */
+function withShopNumbers(orders: any[]) {
+  let next = Math.max(0, ...orders.map((o) => Number(o.shopNo) || 0))
+  const missing = orders.filter((o) => !(Number(o.shopNo) > 0)).sort((a, b) => a.number - b.number)
+  const assigned = new Map(missing.map((o) => [o.id, ++next]))
+  return orders.map((o) => ({ ...o, shopNo: assigned.get(o.id) ?? Number(o.shopNo) }))
+}
+
 /** Brings saved or imported data up to the current record shape. */
 export function normalize(d: Data): Data {
   return {
     ...d,
     // Shops saved before branch, alternative phone and owner existed get them empty.
-    settings: { ...d.settings, branch: str(d.settings.branch), altPhone: str(d.settings.altPhone), owner: str(d.settings.owner),
+    settings: { ...withoutTax(d.settings), branch: str(d.settings.branch), altPhone: str(d.settings.altPhone), owner: str(d.settings.owner),
       email: str(d.settings.email), gstin: str(d.settings.gstin), address: str(d.settings.address), phone: str(d.settings.phone) },
     customers: d.customers.map((c: any): Customer => ({
       id: c.id, createdAt: c.createdAt ?? '', prescription: prescription(c.prescription), notes: c.notes ?? '', ...person(c),
     })),
-    orders: d.orders.map((o: any) => ({ ...o, prescription: prescription(o.prescription) })),
-    drafts: (Array.isArray(d.drafts) ? d.drafts : []).map((o: any) => ({ ...o, prescription: prescription(o.prescription), updatedAt: str(o.updatedAt) })),
+    orders: withShopNumbers(d.orders.map((o: any) => ({ ...o, prescription: prescription(o.prescription) }))),
+    drafts: (Array.isArray(d.drafts) ? d.drafts : []).map((o: any) => ({ ...o, prescription: prescription(o.prescription), updatedAt: str(o.updatedAt), shopNo: Number(o.shopNo) || 0 })),
     // Saved before staff existed: start with none.
     staff: (Array.isArray(d.staff) ? d.staff : []).map((s: any): Staff => ({
       id: s.id, ...person(s), designation: str(s.designation), salary: Number(s.salary) || 0, joinedOn: str(s.joinedOn),

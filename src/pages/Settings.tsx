@@ -2,6 +2,7 @@ import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { Check, Database, Palette, ReceiptText, Download, RotateCcw, Save, Settings as Cog, Store, Trash2, Upload } from 'lucide-react'
 import { isData, normalize, useStore } from '../store'
 import { Choice, Field, FormSection, PageHeader, PHONE } from '../components'
+import { Select } from '../Select'
 import { ACCENTS, useTheme } from '../theme'
 import { seed } from '../seed'
 import { isoDate } from '../utils'
@@ -77,11 +78,12 @@ export default function Settings() {
         </FormSection>
         <FormSection title="Billing defaults" icon={ReceiptText}>
           <Field label="Currency">
-            <select value={form.currency} onChange={(e) => set({ currency: e.target.value })}>
-              {['INR', 'USD', 'EUR', 'GBP', 'AED'].map((c) => <option key={c}>{c}</option>)}
-            </select>
+            <Select label="Currency" value={form.currency} onChange={(currency) => set({ currency })} options={[
+              { value: 'INR', label: 'INR', hint: 'Indian rupee ₹' }, { value: 'USD', label: 'USD', hint: 'US dollar $' },
+              { value: 'EUR', label: 'EUR', hint: 'Euro €' }, { value: 'GBP', label: 'GBP', hint: 'British pound £' },
+              { value: 'AED', label: 'AED', hint: 'UAE dirham' },
+            ]} />
           </Field>
-          <Field label="Default tax %"><input type="number" min="0" max="100" step="0.01" value={form.taxRate} onChange={(e) => set({ taxRate: Number(e.target.value) })} /></Field>
           <Field label="Default delivery (days)"><input type="number" min="0" step="1" value={form.deliveryDays} onChange={(e) => set({ deliveryDays: Number(e.target.value) })} /></Field>
           <p className="form-hint wide">Used to fill in new orders; each order can still be changed.</p>
         </FormSection>

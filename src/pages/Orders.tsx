@@ -22,11 +22,11 @@ export default function Orders() {
   const q = query.trim().toLowerCase()
   const rows = data.orders
     .filter((o) => !status || o.status === status)
-    .filter((o) => `#${o.number} ${customer(o.customerId)?.name} ${customer(o.customerId)?.phone} ${customer(o.customerId)?.altPhone}`.toLowerCase().includes(q))
-    .sort((a, b) => b.number - a.number)
+    .filter((o) => `no. ${o.shopNo} #${o.number} ${customer(o.customerId)?.name} ${customer(o.customerId)?.phone} ${customer(o.customerId)?.altPhone}`.toLowerCase().includes(q))
+    .sort((a, b) => b.shopNo - a.shopNo || b.number - a.number)
 
   function remove(o: Order) {
-    if (confirm(`Delete order #${o.number}?`)) setData((d) => ({ ...d, orders: d.orders.filter((x) => x.id !== o.id) }))
+    if (confirm(`Delete order no. ${o.shopNo} (invoice #${o.number})?`)) setData((d) => ({ ...d, orders: d.orders.filter((x) => x.id !== o.id) }))
   }
 
   function discard(id: string) {
@@ -70,7 +70,7 @@ export default function Orders() {
         </section>
       )}
       <div className="toolbar">
-        <Search placeholder="Search by order number, customer name or phone" value={query} onChange={(v) => { setQuery(v); setLimit(PAGE) }} />
+        <Search placeholder="Search by order no., invoice no., name or phone" value={query} onChange={(v) => { setQuery(v); setLimit(PAGE) }} />
         <Chips label="Filter by status" value={status} onChange={(v) => { setStatus(v); setLimit(PAGE) }} options={[
           { value: '' as const, label: 'All', count: data.orders.length },
           ...ORDER_STATUSES.map((s) => ({ value: s, label: s, icon: STATUS_ICONS[s], tone: statusClass(s), count: data.orders.filter((o) => o.status === s).length })),
@@ -86,9 +86,9 @@ export default function Orders() {
             return (
               <li key={o.id} className={'panel record ' + statusClass(o.status)}>
                 <header className="record-head">
-                  <div className="record-title"><b className="order-no">#{o.number}</b><small>Ordered {formatDate(o.date)}</small></div>
+                  <div className="record-title"><b className="order-no">No. {o.shopNo}</b><small>Invoice #{o.number}, ordered {formatDate(o.date)}</small></div>
                   <span className="badge"><Icon aria-hidden="true" />{o.status}</span>
-                  <KebabMenu label={`Actions for order ${o.number}`} items={[
+                  <KebabMenu label={`Actions for order no. ${o.shopNo}`} items={[
                     { label: 'Invoice', icon: Printer, onSelect: () => navigate(`/orders/${o.id}/invoice`) },
                     { label: 'Edit', icon: Pencil, onSelect: () => navigate(`/orders/${o.id}/edit`) },
                     { label: 'Delete', icon: Trash2, danger: true, onSelect: () => remove(o) },

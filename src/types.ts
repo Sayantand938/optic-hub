@@ -43,12 +43,14 @@ export interface Order {
   id: string; number: number; customerId: string; consultantId: string
   date: string; dueDate: string; items: OrderItem[]; discount: number
   taxRate: number; advance: number; status: OrderStatus
+  /** The shop's own order number: starts at 1, goes up by one, and can be changed by hand. `number` is the invoice number. */
+  shopNo: number
   prescription: Prescription; notes: string
 }
 
 export interface Settings {
   shopName: string; branch: string; address: string; phone: string; altPhone: string; email: string; gstin: string; owner: string
-  currency: string; taxRate: number; deliveryDays: number
+  currency: string; deliveryDays: number
 }
 
 /** Shop staff: the same personal details as a customer, plus their job and salary. salary is per month. */

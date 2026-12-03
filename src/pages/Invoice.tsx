@@ -32,7 +32,7 @@ function invoiceText(s: Settings, o: Order, c: Customer | undefined) {
   const rx = [eyeLine('Right', o.prescription.right), eyeLine('Left', o.prescription.left)].filter(Boolean)
   return [
     `*${s.shopName}${s.branch ? `, ${s.branch}` : ''}*`,
-    `Invoice #${o.number}, ${formatDate(o.date)}`,
+    `Order no. ${o.shopNo}, invoice #${o.number}, ${formatDate(o.date)}`,
     '',
     c ? `Dear ${fullName(c)},` : '',
     'Thank you for your order.',
@@ -93,7 +93,7 @@ export default function Invoice() {
 
   return (
     <>
-      <SubPageHeader title={`Invoice #${order.number}`} subtitle={customer && fullName(customer)} {...back}>
+      <SubPageHeader title={`Invoice #${order.number}`} subtitle={[`Order no. ${order.shopNo}`, customer && fullName(customer)].filter(Boolean).join(', ')} {...back}>
         <Link className="btn" to={`/orders/${order.id}/edit`}><Pencil aria-hidden="true" />Edit order</Link>
       </SubPageHeader>
 
@@ -138,6 +138,7 @@ export default function Invoice() {
           <div className="inv-meta">
             <h2>{settings.gstin ? 'Tax invoice' : 'Invoice'}</h2>
             <dl>
+              <div><dt>Order no.</dt><dd>{order.shopNo}</dd></div>
               <div><dt>Invoice no.</dt><dd>#{order.number}</dd></div>
               <div><dt>Date</dt><dd>{formatDate(order.date)}</dd></div>
               <div><dt>Delivery</dt><dd>{formatDate(order.dueDate)}</dd></div>
@@ -203,7 +204,7 @@ export default function Invoice() {
             {settings.gstin && order.taxRate > 0 ? <>
               <span>CGST ({order.taxRate / 2}%)</span><span>{m(t.tax / 2)}</span>
               <span>SGST ({order.taxRate / 2}%)</span><span>{m(t.tax / 2)}</span>
-            </> : <><span>Tax ({order.taxRate}%)</span><span>{m(t.tax)}</span></>}
+            </> : order.taxRate > 0 && <><span>Tax ({order.taxRate}%)</span><span>{m(t.tax)}</span></>}
             <b>Total</b><b>{m(t.total)}</b>
             <span>Paid</span><span>{m(paid)}</span>
             <b>Balance</b><b>{m(t.balance)}</b>

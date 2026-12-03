@@ -89,13 +89,13 @@ export function seed(): Data {
 
     const status = statusFor(offset)
     const draft = {
-      items, status, taxRate: 5, advance: 0,
+      items, status, taxRate: 0, advance: 0,
       discount: rand() < 0.2 ? Math.round(items.reduce((s, i) => s + i.price, 0) * 0.05 / 10) * 10 : 0,
     }
     const { total } = totals(draft)
     const advance = status === 'Delivered' ? total : status === 'Cancelled' ? 0 : Math.round((total * (0.3 + rand() * 0.4)) / 100) * 100
     return {
-      id: 'o' + (1001 + n), number: 1001 + n, customerId: customer.id, consultantId: pick(['d1', 'd1', 'd2', 'd3', '']),
+      id: 'o' + (1001 + n), number: 1001 + n, shopNo: n + 1, customerId: customer.id, consultantId: pick(['d1', 'd1', 'd2', 'd3', '']),
       date: isoDate(offset), dueDate: isoDate(offset + 5), prescription: structuredClone(customer.prescription), notes: '',
       ...draft, advance,
     }
@@ -110,7 +110,7 @@ export function seed(): Data {
     settings: {
       shopName: 'ClearView Opticals', branch: 'Indiranagar', owner: 'Rakesh Menon',
       phone: '080 4000 1234', altPhone: '98450 00123', email: 'hello@clearview.example',
-      address: '12, 100 Feet Road, Bengaluru 560038', gstin: '', currency: 'INR', taxRate: 5, deliveryDays: 5,
+      address: '12, 100 Feet Road, Bengaluru 560038', gstin: '', currency: 'INR', deliveryDays: 5,
     },
   }
 }

@@ -180,7 +180,7 @@ export default function Dashboard() {
                   <article className={'ticket' + (late ? ' is-late' : '')} key={o.id}>
                     <div className="ticket-top">
                       <Avatar name={c?.name ?? '?'} />
-                      <div><b>{c ? fullName(c) : 'Unknown'}</b><span>#{o.number}</span></div>
+                      <div><b>{c ? fullName(c) : 'Unknown'}</b><span>No. {o.shopNo}</span></div>
                     </div>
                     <p className="ticket-items"><Glasses aria-hidden="true" />{o.items.map((i) => i.description).join(', ')}</p>
                     <div className="ticket-meta">

@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ClipboardList, Eye, FilePen, IndianRupee, NotebookPen, Plus, Save, ShoppingBag, Trash2, Wallet, X } from 'lucide-react'
 import { upsert, useStore } from '../store'
-import { Field, FormSection, IconButton, KebabMenu, NotFound, RxFields, SubPageHeader, useGoBack } from '../components'
-import { emptyPrescription, fullName, isoDate, money, totals, uid } from '../utils'
+import { Field, FormSection, IconButton, KebabMenu, NotFound, RxFields, STATUS_ICONS, statusClass, SubPageHeader, useGoBack } from '../components'
+import { Select } from '../Select'
+import { emptyPrescription, fullName, isoDate, money, nextShopNo, totals, uid } from '../utils'
 import { ORDER_STATUSES, type Data, type Order, type OrderItem, type OrderStatus } from '../types'
 
 const nextNumber = (data: Data) => Math.max(1000, ...data.orders.map((o) => o.number)) + 1
@@ -11,7 +12,7 @@ const nextNumber = (data: Data) => Math.max(1000, ...data.orders.map((o) => o.nu
 const blank = (data: Data, customerId = ''): Order => ({
   id: uid(), number: nextNumber(data),
   customerId, consultantId: '', date: isoDate(), dueDate: isoDate(data.settings.deliveryDays),
-  items: [{ description: '', qty: 1, price: 0 }], discount: 0, taxRate: data.settings.taxRate,
+  items: [{ description: '', qty: 1, price: 0 }], discount: 0, taxRate: 0, shopNo: nextShopNo(data.orders),
   advance: 0, status: 'Pending', notes: '',
   prescription: structuredClone(data.customers.find((c) => c.id === customerId)?.prescription ?? emptyPrescription()),
 })
@@ -34,7 +35,9 @@ export default function OrderForm() {
       const d = data.drafts.find((x) => x.id === draftId)
       if (!d) return null
       const { updatedAt: _, ...order } = structuredClone(d)
-      return { ...order, number: nextNumber(data) }
+      // Keep the draft's shop number unless another order took it meanwhile.
+      const taken = !order.shopNo || data.orders.some((x) => x.shopNo === order.shopNo)
+      return { ...order, number: nextNumber(data), shopNo: taken ? nextShopNo(data.orders) : order.shopNo }
     }
     const pre = params.get('customer') ?? ''
     return blank(data, data.customers.some((c) => c.id === pre) ? pre : '')
@@ -95,10 +98,11 @@ export default function OrderForm() {
   }
 
   const isDraft = !existing && data.drafts.some((x) => x.id === o.id)
+  const clash = o.shopNo > 0 ? data.orders.find((x) => x.shopNo === o.shopNo && x.id !== o.id) : undefined
 
   return (
     <>
-      <SubPageHeader title={existing ? `Edit order #${o.number}` : `New order #${o.number}`}
+      <SubPageHeader title={existing ? `Edit order no. ${o.shopNo}` : `New order no. ${o.shopNo || '–'}`}
         subtitle={existing ? customer(existing.customerId) && fullName(customer(existing.customerId)!)
           : isDraft ? 'Draft saved automatically. Leave any time and finish it later.' : undefined} {...back}>
         {isDraft && <KebabMenu label="Draft actions" items={[{ label: 'Discard draft', icon: Trash2, danger: true, onSelect: discard }]} />}
@@ -108,25 +112,30 @@ export default function OrderForm() {
           {data.customers.length === 0 && (
             <p className="notice wide">There are no customers yet. <Link to="/customers/new">Add a customer</Link> first.</p>
           )}
+          <Field label="Shop order no. *">
+            <input type="number" required min="1" step="1" inputMode="numeric" value={o.shopNo || ''} aria-describedby="shopno-hint"
+              ref={(el) => el?.setCustomValidity(clash ? `Order no. ${o.shopNo} is already used by invoice #${clash.number}.` : '')}
+              onChange={(e) => set({ shopNo: Math.max(0, Math.floor(Number(e.target.value))) })} />
+            <small id="shopno-hint" className={'field-hint' + (clash ? ' bad' : '')}>
+              {clash ? `Already used by invoice #${clash.number}. Next free number: ${nextShopNo(data.orders)}.` : `Your shop's own number for tracking. Invoice #${o.number}.`}
+            </small>
+          </Field>
           <Field label="Customer *">
-            <select required value={o.customerId} onChange={(e) =>
-              set({ customerId: e.target.value, prescription: structuredClone(customer(e.target.value)?.prescription ?? emptyPrescription()) })}>
-              <option value="">Select customer</option>
-              {data.customers.map((c) => <option key={c.id} value={c.id}>{fullName(c)}, {c.phone}</option>)}
-            </select>
+            <Select label="Customer" required searchable placeholder="Select customer" value={o.customerId}
+              options={data.customers.map((c) => ({ value: c.id, label: fullName(c), hint: [c.phone, c.city].filter(Boolean).join(', ') }))}
+              onChange={(id) => set({ customerId: id, prescription: structuredClone(customer(id)?.prescription ?? emptyPrescription()) })} />
           </Field>
           <Field label="Consultant">
-            <select value={o.consultantId} onChange={(e) => set({ consultantId: e.target.value })}>
-              <option value="">None</option>
-              {data.consultants.filter((c) => c.active || c.id === o.consultantId).map((c) => <option key={c.id} value={c.id}>{fullName(c)} ({c.role})</option>)}
-            </select>
+            <Select<string> label="Consultant" searchable placeholder="None" value={o.consultantId}
+              options={[{ value: '', label: 'None' }, ...data.consultants.filter((c) => c.active || c.id === o.consultantId)
+                .map((c) => ({ value: c.id, label: fullName(c), hint: c.role }))]}
+              onChange={(consultantId) => set({ consultantId })} />
           </Field>
           <Field label="Order date"><input type="date" required value={o.date} onChange={(e) => set({ date: e.target.value })} /></Field>
           <Field label="Delivery date"><input type="date" required min={o.date} value={o.dueDate} onChange={(e) => set({ dueDate: e.target.value })} /></Field>
           <Field label="Status">
-            <select value={o.status} onChange={(e) => set({ status: e.target.value as OrderStatus })}>
-              {ORDER_STATUSES.map((s) => <option key={s}>{s}</option>)}
-            </select>
+            <Select label="Status" value={o.status} onChange={(status) => set({ status })}
+              options={ORDER_STATUSES.map((s) => ({ value: s, label: s, icon: STATUS_ICONS[s], tone: statusClass(s) }))} />
           </Field>
         </FormSection>
 
@@ -163,7 +172,7 @@ export default function OrderForm() {
           <Field label="Amount paid"><input type="number" min="0" max={sum.total} step="0.01" value={o.advance || ''} onChange={(e) => set({ advance: Number(e.target.value) })} /></Field>
           <div className="summary wide">
             <span>Subtotal <b>{money(sum.subtotal, cur)}</b></span>
-            <span>Tax <b>{money(sum.tax, cur)}</b></span>
+            {o.taxRate > 0 && <span>Tax <b>{money(sum.tax, cur)}</b></span>}
             <span>Total <b>{money(sum.total, cur)}</b></span>
             <span>Balance <b>{money(sum.balance, cur)}</b></span>
           </div>

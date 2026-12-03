@@ -18,6 +18,9 @@ export const money = (n: number, currency: string) =>
 
 const round = (n: number) => Math.round(n * 100) / 100
 
+/** Next shop order number: 1 for the very first order, then one more than the highest so far. */
+export const nextShopNo = (orders: { shopNo: number }[]) => Math.max(0, ...orders.map((o) => o.shopNo || 0)) + 1
+
 export function totals(o: Pick<Order, 'items' | 'discount' | 'taxRate' | 'advance' | 'status'>) {
   const subtotal = round(o.items.reduce((s, i) => s + i.qty * i.price, 0))
   const taxable = Math.max(0, subtotal - o.discount)

@@ -28,7 +28,7 @@ export default function OrderBook() {
   const monday = isoDate(-((parse(date).getDay() + 6) % 7), parse(date))
   const week = Array.from({ length: 7 }, (_, i) => isoDate(i, parse(monday)))
 
-  const rows = data.orders.filter((o) => key(o) === date).sort((a, b) => a.number - b.number)
+  const rows = data.orders.filter((o) => key(o) === date).sort((a, b) => a.shopNo - b.shopNo)
   const live = rows.filter((o) => o.status !== 'Cancelled')
   const sum = live.reduce((s, o) => {
     const t = totals(o)
@@ -98,8 +98,8 @@ export default function OrderBook() {
                 <li key={o.id} className={statusClass(o.status)}>
                   <Link className="panel record book-order" to={`/orders/${o.id}/invoice`}>
                     <header className="record-head">
-                      <div className="record-title"><b className="order-no">#{o.number}</b>
-                        <small>{by === 'order' ? `Due ${fmt(o.dueDate, { day: 'numeric', month: 'short' })}` : `Ordered ${fmt(o.date, { day: 'numeric', month: 'short' })}`}</small>
+                      <div className="record-title"><b className="order-no">No. {o.shopNo}</b>
+                        <small>Invoice #{o.number}, {by === 'order' ? `due ${fmt(o.dueDate, { day: 'numeric', month: 'short' })}` : `ordered ${fmt(o.date, { day: 'numeric', month: 'short' })}`}</small>
                       </div>
                       <span className="badge"><Icon aria-hidden="true" />{o.status}</span>
                     </header>
