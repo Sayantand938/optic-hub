@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
 import { IndianRupee, Save, Sparkles } from 'lucide-react'
-import { upsert, useStore } from '../store'
+import { useStore } from '../store'
+import { api, showError } from '../api'
 import { Field, FormSection, NotFound, SubPageHeader, useGoBack } from '../components'
 import { uid } from '../utils'
 import type { LensProduct } from '../types'
@@ -11,7 +12,7 @@ const blank = (): LensProduct => ({ id: uid(), type: '', name: '', material: '',
 /** /lenses/new and /lenses/:id/edit */
 export default function LensForm() {
   const { id } = useParams()
-  const { data, setData } = useStore()
+  const { data } = useStore()
   const goBack = useGoBack('/lenses')
   const existing = id ? data.lenses.find((l) => l.id === id) : undefined
   const [l, setL] = useState<LensProduct | null>(() => (id ? (existing ? { ...existing } : null) : blank()))
@@ -24,9 +25,7 @@ export default function LensForm() {
   function save(e: FormEvent) {
     e.preventDefault()
     if (!l || !l.name.trim()) return
-    const t = (s: string) => s.trim()
-    setData((d) => ({ ...d, lenses: upsert(d.lenses, { ...l, name: t(l.name), type: t(l.type), material: t(l.material), coating: t(l.coating) || 'None', index: t(l.index), features: t(l.features) }) }))
-    goBack()
+    api.lenses.save(l).then(goBack, showError)
   }
 
   const suggest = (k: 'type' | 'material' | 'coating' | 'index', label: string) => (

@@ -5,6 +5,7 @@ import { useStore } from '../store'
 import { AxisDial, Chips, NotFound, powerClass, SubPageHeader } from '../components'
 import { formatDate, fullName, groupItems, money, nearSph, pdTotal, totals } from '../utils'
 import type { Customer, Eye, Order, OrderItem, Settings } from '../types'
+import { copyText, printPage, tell } from '../platform'
 
 type Format = 'a4' | 'a5' | 'receipt'
 const PAGE_RULES: Record<Format, string> = {
@@ -99,10 +100,10 @@ export default function Invoice() {
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(text)
+      await copyText(text)
       setCopied(true)
       window.setTimeout(() => setCopied(false), 2000)
-    } catch { alert('Could not copy. Select the text and copy it instead.') }
+    } catch { void tell('Could not copy. Select the text and copy it instead.') }
   }
 
   return (
@@ -128,7 +129,7 @@ export default function Invoice() {
           <button type="button" className="btn" onClick={copy}>
             {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}{copied ? 'Copied' : 'Copy text'}
           </button>
-          <button type="button" className="btn primary" onClick={() => window.print()}><Printer aria-hidden="true" />Print</button>
+          <button type="button" className="btn primary" onClick={() => void printPage()}><Printer aria-hidden="true" />Print</button>
         </div>
         <div className="share-format">
           <span className="muted">Paper</span>

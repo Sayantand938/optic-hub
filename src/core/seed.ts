@@ -1,6 +1,6 @@
 import { DEFAULT_LENSES } from './lensCatalogue'
-import type { Customer, Data, Order, OrderItem, OrderStatus, Prescription } from './types'
-import { emptyLens, isoDate, totals } from './utils'
+import type { Customer, Data, Order, OrderItem, OrderStatus, Prescription } from '../types'
+import { emptyLens, isoDate, totals } from '../utils'
 
 const rx = (r: string, l: string, pd: string, medicine = ''): Prescription => {
   const eye = (s: string) => {

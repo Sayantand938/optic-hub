@@ -2,17 +2,19 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Pencil, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { useStore } from '../store'
+import { api, showError } from '../api'
 import { Empty, Field, KebabMenu, PageHeader, Search } from '../components'
 import { Select } from '../Select'
 import { matches, money } from '../utils'
 import type { LensProduct } from '../types'
+import { ask } from '../platform'
 
 const PAGE = 30
 type Filter = { type: string; material: string; coating: string; index: string }
 
 /** /lenses — the shop's lens price list. The order form picks lenses from here. */
 export default function LensCatalogue() {
-  const { data, setData } = useStore()
+  const { data } = useStore()
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>({ type: '', material: '', coating: '', index: '' })
@@ -30,9 +32,9 @@ export default function LensCatalogue() {
     .filter((l) => (Object.keys(filter) as (keyof Filter)[]).every((k) => !filter[k] || l[k] === filter[k]))
     .filter((l) => !q || matches(`${l.name} ${l.features} ${l.type} ${l.material} ${l.coating} ${l.index}`, q))
 
-  function remove(l: LensProduct) {
-    if (confirm(`Remove ${l.name} from the catalogue? Orders that already use it keep their details.`))
-      setData((d) => ({ ...d, lenses: d.lenses.filter((x) => x.id !== l.id) }))
+  async function remove(l: LensProduct) {
+    if (await ask(`Remove ${l.name} from the catalogue? Orders that already use it keep their details.`))
+      api.lenses.remove(l.id).catch(showError)
   }
 
   const filterField = (k: keyof Filter, label: string, all: string) => (

@@ -2,14 +2,16 @@ import { useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { ChevronRight, FilePen, Glasses, Pencil, Phone, Plus, Printer, ReceiptText, Trash2 } from 'lucide-react'
 import { useStore } from '../store'
+import { api, showError } from '../api'
 import { Avatar, Chips, Empty, KebabMenu, PageHeader, Search, STATUS_ICONS, statusClass } from '../components'
 import { formatDate, fullName, isoDate, matches, money, totals } from '../utils'
 import { ORDER_STATUSES, type Order, type OrderStatus } from '../types'
+import { ask } from '../platform'
 
 const PAGE = 24
 
 export default function Orders() {
-  const { data, setData } = useStore()
+  const { data } = useStore()
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
@@ -25,12 +27,12 @@ export default function Orders() {
     .filter((o) => matches(`no. ${o.shopNo} #${o.number} ${customer(o.customerId)?.name} ${customer(o.customerId)?.phone} ${customer(o.customerId)?.altPhone}`, q))
     .sort((a, b) => b.shopNo - a.shopNo || b.number - a.number)
 
-  function remove(o: Order) {
-    if (confirm(`Delete order no. ${o.shopNo} (invoice #${o.number})?`)) setData((d) => ({ ...d, orders: d.orders.filter((x) => x.id !== o.id) }))
+  async function remove(o: Order) {
+    if (await ask(`Delete order no. ${o.shopNo} (invoice #${o.number})?`)) api.orders.remove(o.id).catch(showError)
   }
 
-  function discard(id: string) {
-    if (confirm('Discard this draft order?')) setData((d) => ({ ...d, drafts: d.drafts.filter((x) => x.id !== id) }))
+  async function discard(id: string) {
+    if (await ask('Discard this draft order?')) api.drafts.discard(id).catch(showError)
   }
   const edited = (iso: string) => iso
     ? new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso)) : ''

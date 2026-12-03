@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
 import { BadgeIndianRupee, NotebookPen, Save, UserRound } from 'lucide-react'
-import { upsert, useStore } from '../store'
+import { useStore } from '../store'
+import { api, showError } from '../api'
 import { Field, FormSection, NotFound, PersonFields, SubPageHeader, useGoBack } from '../components'
 import { emptyPerson, fullName, isoDate, uid } from '../utils'
 import { DESIGNATIONS, type Staff } from '../types'
@@ -11,7 +12,7 @@ const blank = (): Staff => ({ id: uid(), ...emptyPerson(), designation: '', sala
 /** /staff/new and /staff/:id/edit */
 export default function StaffForm() {
   const { id } = useParams()
-  const { data, setData } = useStore()
+  const { data } = useStore()
   const goBack = useGoBack('/staff')
   const existing = id ? data.staff.find((s) => s.id === id) : undefined
   const [s, setS] = useState<Staff | null>(() => (id ? (existing ? structuredClone(existing) : null) : blank()))
@@ -23,8 +24,7 @@ export default function StaffForm() {
   function save(e: FormEvent) {
     e.preventDefault()
     if (!s || !s.name.trim()) return
-    setData((d) => ({ ...d, staff: upsert(d.staff, { ...s, name: s.name.trim(), email: s.email.trim(), city: s.city.trim(), designation: s.designation.trim() }) }))
-    goBack()
+    api.staff.save(s).then(goBack, showError)
   }
 
   return (

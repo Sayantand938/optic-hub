@@ -2,21 +2,22 @@ import { useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { IndianRupee, Mail, MapPin, Pencil, Phone, PhoneForwarded, ReceiptText, Stethoscope, Trash2, UserPlus, Wallet } from 'lucide-react'
 import { useStore } from '../store'
+import { api, showError } from '../api'
 import { Avatar, Empty, KebabMenu, PageHeader, profileLine, Search } from '../components'
 import { fullName, matches, money, totals } from '../utils'
 import { DAYS, type Consultant } from '../types'
+import { ask } from '../platform'
 
 export default function Consultants() {
-  const { data, setData } = useStore()
+  const { data } = useStore()
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const q = query.trim().toLowerCase()
   const rows = data.consultants.filter((c) => [fullName(c), c.role, c.phone, c.altPhone, c.email, c.city].some((v) => matches(v, q)))
 
-  function remove(c: Consultant) {
-    if (data.orders.some((o) => o.consultantId === c.id)) return alert(`${fullName(c)} is linked to orders. Mark them inactive instead.`)
-    if (confirm(`Delete ${fullName(c)}?`)) setData((d) => ({ ...d, consultants: d.consultants.filter((x) => x.id !== c.id) }))
+  async function remove(c: Consultant) {
+    if (await ask(`Delete ${fullName(c)}?`)) api.consultants.remove(c.id).catch(showError)
   }
 
   if (params.get('new')) return <Navigate to="/consultants/new" replace />

@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
 import { CalendarDays, Save, Stethoscope, UserRound } from 'lucide-react'
-import { upsert, useStore } from '../store'
+import { useStore } from '../store'
+import { api, showError } from '../api'
 import { Choice, Field, FormSection, NotFound, PersonFields, SubPageHeader, useGoBack } from '../components'
 import { emptyPerson, fullName, uid } from '../utils'
 import { DAYS, ROLES, type Consultant } from '../types'
@@ -11,7 +12,7 @@ const blank = (): Consultant => ({ id: uid(), ...emptyPerson(), salutation: 'Dr.
 /** /consultants/new and /consultants/:id/edit */
 export default function ConsultantForm() {
   const { id } = useParams()
-  const { data, setData } = useStore()
+  const { data } = useStore()
   const goBack = useGoBack('/consultants')
   const existing = id ? data.consultants.find((c) => c.id === id) : undefined
   const [c, setC] = useState<Consultant | null>(() => (id ? (existing ? structuredClone(existing) : null) : blank()))
@@ -23,8 +24,7 @@ export default function ConsultantForm() {
   function save(e: FormEvent) {
     e.preventDefault()
     if (!c || !c.name.trim()) return
-    setData((d) => ({ ...d, consultants: upsert(d.consultants, { ...c, name: c.name.trim(), email: c.email.trim(), city: c.city.trim() }) }))
-    goBack()
+    api.consultants.save(c).then(goBack, showError)
   }
 
   return (

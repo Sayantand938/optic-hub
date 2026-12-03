@@ -3,9 +3,11 @@ import {
   CalendarDays, ClipboardList, Eye, History, Mail, MapPin, NotebookPen, Pencil, Phone, PhoneForwarded, Pill, Plus, Trash2, UserRound, UserRoundPlus,
 } from 'lucide-react'
 import { useStore } from '../store'
+import { api, showError } from '../api'
 import { KebabMenu, NotFound, powerClass, profileLine, STATUS_ICONS, statusClass, SubPageHeader } from '../components'
 import { formatDate, fullName, money, nearSph, pdTotal, totals } from '../utils'
 import type { Eye as EyeRx, Prescription } from '../types'
+import { ask, tell } from '../platform'
 
 const dash = (v: string) => v.trim() || '–'
 
@@ -46,7 +48,7 @@ function RxDetails({ rx }: { rx: Prescription }) {
 /** /customers/:id — read-only view of one customer with their order history. */
 export default function CustomerView() {
   const { id } = useParams()
-  const { data, setData } = useStore()
+  const { data } = useStore()
   const navigate = useNavigate()
   const c = data.customers.find((x) => x.id === id)
   const back = { back: '/customers', backLabel: 'Back to customers' }
@@ -59,12 +61,12 @@ export default function CustomerView() {
   const due = live.reduce((s, o) => s + totals(o).balance, 0)
   const consultant = (cid: string) => data.consultants.find((d) => d.id === cid)
 
-  function remove() {
+  async function remove() {
     if (!c) return
-    if (orders.length) return alert(`${fullName(c)} has orders and cannot be deleted.`)
-    if (!confirm(`Delete ${fullName(c)}?`)) return
-    setData((d) => ({ ...d, customers: d.customers.filter((x) => x.id !== c.id) }))
-    navigate('/customers', { replace: true })
+    // The core refuses a customer who has orders; asking first would only lead to that refusal.
+    if (orders.length) return tell(`${fullName(c)} has orders and cannot be deleted.`)
+    if (!(await ask(`Delete ${fullName(c)}?`))) return
+    api.customers.remove(c.id).then(() => navigate('/customers', { replace: true }), showError)
   }
 
   return (

@@ -3,6 +3,7 @@ import { Check, Glasses, Pencil, Sparkles, Trash2, type LucideIcon } from 'lucid
 import { Field } from './components'
 import { Select } from './Select'
 import { money, uid } from './utils'
+import { tell } from './platform'
 import {
   FRAME_COLOURS, FRAME_GENDERS, FRAME_MATERIALS, FRAME_SHAPES, FRAME_SIZES, FRAME_WARRANTIES,
   type FrameSpec, type LensProduct, type OrderItem,
@@ -84,7 +85,7 @@ export function FramePicker({ startOpen, confirmLabel, inSet, item, title = 'Fra
   const set = (patch: Partial<FrameSpec>) => setF((x) => { const n = { ...x, ...patch }; setSpecs(frameSpecs(n)); return n })
 
   function confirm() {
-    if (!f.model.trim() && !specs.trim() && !mrp && !price) return alert('Enter the frame details first.')
+    if (!f.model.trim() && !specs.trim() && !mrp && !price) return void tell('Enter the frame details first.')
     const sell = price.trim() ? num(price) : num(mrp)
     onSave({ id: item?.id ?? uid(), kind: 'frame', description: f.model.trim() || 'Frame', qty: Math.max(1, Math.round(num(qty)) || 1), price: sell, mrp: num(mrp) || sell, specs: specs.trim(), frame: f })
     setOpen(false)
@@ -161,7 +162,7 @@ export function LensPicker({ startOpen, confirmLabel, inSet, item, title = 'Lens
     setSpecs([l.index, l.features].filter(Boolean).join(' | '))
   }
   function confirm() {
-    if (!name.trim()) return alert('Pick a lens from the catalogue, or type its name.')
+    if (!name.trim()) return void tell('Pick a lens from the catalogue, or type its name.')
     const sell = price.trim() ? num(price) : num(mrp)
     onSave({ id: item?.id ?? uid(), kind: 'lens', description: name.trim(), qty: Math.max(1, Math.round(num(qty)) || 1), price: sell, mrp: num(mrp) || sell, specs: specs.trim(), lensId })
     setOpen(false)

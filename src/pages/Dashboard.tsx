@@ -4,10 +4,11 @@ import {
   ArrowRight, CalendarClock, ChartPie, Glasses, IndianRupee, LayoutDashboard, Plus, ReceiptText, ShoppingBag,
   Stethoscope, TrendingDown, TrendingUp, Wallet,
 } from 'lucide-react'
-import { upsert, useStore } from '../store'
+import { useStore } from '../store'
+import { api, showError } from '../api'
 import { Avatar, Chips, PageHeader, STATUS_ICONS, statusClass } from '../components'
 import { AreaChart, BarList, CountUp, Donut, Sparkline, type Point } from '../charts'
-import { compactMoney, formatDate, fullName, isoDate, shortDay, totals, withStatus } from '../utils'
+import { compactMoney, formatDate, fullName, isoDate, shortDay, totals } from '../utils'
 import { ORDER_STATUSES, type Order, type OrderStatus } from '../types'
 
 const STAGES: { status: OrderStatus; title: string; next?: OrderStatus; action?: string }[] = [
@@ -31,7 +32,7 @@ function Delta({ now, before, label }: { now: number; before: number; label: str
 }
 
 export default function Dashboard() {
-  const { data, setData } = useStore()
+  const { data } = useStore()
   const { orders, customers, consultants, settings } = data
   const [range, setRange] = useState<Range>('30')
   const cur = settings.currency
@@ -98,7 +99,7 @@ export default function Dashboard() {
   }
   const topItems = [...itemMap].sort((a, b) => b[1].value - a[1].value).slice(0, 5)
 
-  const move = (o: Order, status: OrderStatus) => setData((d) => ({ ...d, orders: upsert(d.orders, withStatus(o, status)) }))
+  const move = (o: Order, status: OrderStatus) => api.orders.setStatus(o.id, status).catch(showError)
   const customer = (id: string) => customers.find((c) => c.id === id)
 
   return (

@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Save, X } from 'lucide-react'
 import { PersonFields } from './components'
-import { useStore } from './store'
+import { api, showError } from './api'
 import { cleanPhone, emptyPerson, emptyPrescription, isoDate, uid } from './utils'
 import type { Customer, Person } from './types'
 
@@ -11,7 +11,6 @@ import type { Customer, Person } from './types'
  * digits become the phone number, anything else the name.
  */
 export function QuickCustomer({ initial, onSaved, onClose }: { initial: string; onSaved: (c: Customer) => void; onClose: () => void }) {
-  const { setData } = useStore()
   const ref = useRef<HTMLDialogElement>(null)
   const [p, setP] = useState<Person>(() => {
     const q = initial.trim()
@@ -24,10 +23,8 @@ export function QuickCustomer({ initial, onSaved, onClose }: { initial: string; 
     // The sheet is portalled, but React still bubbles submit to the order form; stop it here.
     e.preventDefault(); e.stopPropagation()
     if (!p.name.trim()) return
-    const c: Customer = { id: uid(), ...p, name: p.name.trim(), email: p.email.trim(), city: p.city.trim(), notes: '', createdAt: isoDate(), prescription: emptyPrescription() }
-    setData((d) => ({ ...d, customers: [...d.customers, c] }))
-    onSaved(c)
-    ref.current?.close()
+    const c: Customer = { id: uid(), ...p, notes: '', createdAt: isoDate(), prescription: emptyPrescription() }
+    api.customers.save(c).then((saved) => { onSaved(saved); ref.current?.close() }, showError)
   }
 
   return createPortal(

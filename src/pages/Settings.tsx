@@ -1,15 +1,16 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Check, Database, Palette, ReceiptText, Download, RotateCcw, Save, Settings as Cog, Store, Trash2, Upload } from 'lucide-react'
-import { isData, normalize, useStore } from '../store'
+import { useStore } from '../store'
+import { api, ApiError, showError } from '../api'
 import { Choice, Field, FormSection, PageHeader, PHONE } from '../components'
 import { Select } from '../Select'
 import { ACCENTS, useTheme } from '../theme'
-import { seed } from '../seed'
 import { cleanPhone, isoDate } from '../utils'
 import type { Settings as S } from '../types'
+import { ask, openTextFile, saveTextFile } from '../platform'
 
 export default function Settings() {
-  const { data, setData } = useStore()
+  const { data } = useStore()
   const { mode, accent, setMode, setAccent } = useTheme()
   const [form, setForm] = useState<S>(data.settings)
   const [message, setMessage] = useState('')
@@ -17,41 +18,31 @@ export default function Settings() {
 
   function save(e: FormEvent) {
     e.preventDefault()
-    setData((d) => ({ ...d, settings: form }))
-    setMessage('Shop details saved.')
+    api.settings.save(form).then((s) => { setForm(s); setMessage('Shop details saved.') }, showError)
   }
 
-  function exportData() {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `optical-shop-backup-${isoDate()}.json`
-    a.click()
-    URL.revokeObjectURL(url)
+  async function exportData() {
+    await saveTextFile(`optical-shop-backup-${isoDate()}.json`, await api.data.export())
   }
 
-  async function importData(e: ChangeEvent<HTMLInputElement>) {
-    const input = e.target
-    const file = input.files?.[0]
-    if (!file) return
+  async function importData() {
+    const json = await openTextFile()
+    if (json === null) return
     try {
-      const raw: unknown = JSON.parse(await file.text())
-      if (!isData(raw)) throw new Error('wrong shape')
-      const parsed = normalize(raw)
-      if (confirm('Replace all current data with this backup?')) {
-        setData(() => parsed)
-        setForm(parsed.settings)
+      if (await ask('Replace all current data with this backup?')) {
+        const restored = await api.data.import(json)
+        setForm(restored.settings)
         setMessage('Backup restored.')
       }
-    } catch {
-      setMessage('That file is not a valid backup.')
+    } catch (e) {
+      if (!(e instanceof ApiError)) throw e
+      setMessage(e.message)
     }
-    input.value = ''
   }
 
-  function replaceAll(next: ReturnType<typeof seed>, question: string, done: string) {
-    if (!confirm(question)) return
-    setData(() => next)
+  async function replaceAll(run: () => Promise<{ settings: S }>, question: string, done: string) {
+    if (!(await ask(question))) return
+    const next = await run()
     setForm(next.settings)
     setMessage(done)
   }
@@ -115,10 +106,10 @@ export default function Settings() {
         <p className="muted">Data is stored in this browser only. Export a backup regularly.</p>
         <div className="actions">
           <button className="btn" onClick={exportData}><Download aria-hidden="true" />Export backup</button>
-          <label className="btn"><Upload aria-hidden="true" />Import backup<input type="file" accept="application/json" hidden onChange={importData} /></label>
-          <button className="btn" onClick={() => replaceAll(seed(), 'Replace all data with sample data?', 'Sample data loaded.')}><RotateCcw aria-hidden="true" />Load sample data</button>
+          <button className="btn" onClick={importData}><Upload aria-hidden="true" />Import backup</button>
+          <button className="btn" onClick={() => replaceAll(api.data.loadSample, 'Replace all data with sample data?', 'Sample data loaded.')}><RotateCcw aria-hidden="true" />Load sample data</button>
           <button className="btn danger" onClick={() => replaceAll(
-            { customers: [], consultants: [], staff: [], orders: [], drafts: [], lenses: data.lenses, settings: data.settings },
+            api.data.clearRecords,
             'Delete all customers, orders, consultants and staff?', 'All records deleted.')}><Trash2 aria-hidden="true" />Delete all records</button>
         </div>
       </section>

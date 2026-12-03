@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Check, ClipboardCheck, ClipboardList, Eye, FilePen, Glasses, IndianRupee, Pencil, Plus, Save, ShoppingBag, Sparkles, Trash2, UserPlus, Wallet, X } from 'lucide-react'
-import { upsert, useStore } from '../store'
+import { useStore } from '../store'
+import { api, showError } from '../api'
+import type { OrderPart } from '../api'
 import { Field, FormSection, IconButton, KebabMenu, NotFound, RxFields, RxPreview, STATUS_ICONS, statusClass, SubPageHeader } from '../components'
 import { Select } from '../Select'
 import { ItemEditor } from '../ItemEditor'
 import { QuickCustomer } from '../QuickCustomer'
 import { emptyPrescription, formatDate, fullName, groupItems, isoDate, money, nextShopNo, totals, uid, withStatus } from '../utils'
-import { ORDER_STATUSES, type Data, type Order, type OrderItem, type OrderStatus, type Payment } from '../types'
+import { ORDER_STATUSES, type Order, type OrderItem, type Payment } from '../types'
+import { ask, tell } from '../platform'
 
 /** Where the wizard is: the step, and whether the item page is open and at which eyewear step. */
 interface Spot { step: number; item: boolean; part: number }
@@ -26,15 +29,8 @@ const STEPS = [
 /** The item page open over the Items step: a new or changed eyewear, or a frame or lens on its own. */
 interface Editor { key: string; base: number; mode: 'eyewear' | 'frame' | 'lens'; title: string; set?: string; frame?: OrderItem; lens?: OrderItem; item?: OrderItem }
 
-const nextNumber = (data: Data) => Math.max(1000, ...data.orders.map((o) => o.number)) + 1
-
-const blank = (data: Data, customerId = ''): Order => ({
-  id: uid(), number: nextNumber(data),
-  customerId, consultantId: '', date: isoDate(), deliveredOn: '',
-  items: [], discount: 0, taxRate: 0, shopNo: nextShopNo(data.orders),
-  payments: [], status: 'Pending', notes: '',
-  prescription: structuredClone(data.customers.find((c) => c.id === customerId)?.prescription ?? emptyPrescription()),
-})
+/** The wizard step that shows each part of an order the core can find a problem in. */
+const PART_STEP: Record<OrderPart, number> = { customer: 0, items: 2, payment: 3 }
 
 /** Worth keeping as a draft once a customer is picked or anything is typed into the items. */
 const started = (o: Order) => !!o.customerId || o.items.some((i) => i.description.trim() || i.price) || !!o.notes.trim()
@@ -46,22 +42,18 @@ export default function OrderForm() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const loc = useLocation()
-  const { data, setData } = useStore()
+  const { data } = useStore()
   const existing = id ? data.orders.find((o) => o.id === id) : undefined
   const draftId = params.get('draft')
-  const [o, setO] = useState<Order | null>(() => {
-    if (id) return existing ? structuredClone(existing) : null
-    if (draftId) {
-      const d = data.drafts.find((x) => x.id === draftId)
-      if (!d) return null
-      const { updatedAt: _, ...order } = structuredClone(d)
-      // Keep the draft's shop number unless another order took it meanwhile.
-      const taken = !order.shopNo || data.orders.some((x) => x.shopNo === order.shopNo)
-      return { ...order, number: nextNumber(data), shopNo: taken ? nextShopNo(data.orders) : order.shopNo }
-    }
-    const pre = params.get('customer') ?? ''
-    return blank(data, data.customers.some((c) => c.id === pre) ? pre : '')
-  })
+  // The order being filled in: a copy of a saved order, or one the core numbers (new, or a reopened draft).
+  // undefined while the core is asked; null when it doesn't exist.
+  const [o, setO] = useState<Order | null | undefined>(() => (id ? (existing ? structuredClone(existing) : null) : undefined))
+  const asked = useRef(false)
+  useEffect(() => {
+    if (id || asked.current) return
+    asked.current = true
+    ;(draftId ? api.drafts.open(draftId) : api.orders.create(params.get('customer') ?? '')).then(setO)
+  }, [id, draftId, params])
   // Which wizard step is showing, and the item page when one is open over the Items step.
   // The step (and the open item page with its eyewear step) live in the address, one history entry each,
   // so the phone's back gesture goes back a step instead of leaving the order.
@@ -111,10 +103,10 @@ export default function OrderForm() {
     if (existing || !o || !started(o)) return
     const t = window.setTimeout(() => {
       if (done.current) return
-      setData((d) => ({ ...d, drafts: upsert(d.drafts, { ...o, updatedAt: new Date().toISOString() }) }))
+      api.drafts.save(o).catch(showError)
     }, 400)
     return () => window.clearTimeout(t)
-  }, [o, existing, setData])
+  }, [o, existing])
   // Name the draft in the address, so reloading the page reopens it at the same step.
   const draftKnown = !!o && params.get('draft') === o.id
   const named = !existing && !!o && started(o)
@@ -137,6 +129,17 @@ export default function OrderForm() {
   // Each step starts at its top.
   useEffect(() => { topRef.current?.scrollIntoView({ block: 'start' }) }, [step, itemOpen, part])
 
+  // Whether this is the customer's latest order: the core then saves its prescription to the customer too.
+  const [isLatest, setIsLatest] = useState(true)
+  const key = o && `${o.id}|${o.customerId}|${o.date}|${o.number}`
+  useEffect(() => {
+    if (!o) return
+    let live = true
+    api.orders.isLatest({ id: o.id, customerId: o.customerId, date: o.date, number: o.number }).then((v) => live && setIsLatest(v))
+    return () => { live = false }
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (o === undefined) return null
   if (!o) return <><SubPageHeader title={draftId ? 'Draft not found' : 'Order not found'} {...back} /><NotFound what={draftId ? 'draft' : 'order'} {...back} /></>
   const set = (patch: Partial<Order>) => setO((x) => x && { ...x, ...patch })
   const sum = totals(o)
@@ -173,24 +176,12 @@ export default function OrderForm() {
 
   // The customer's latest order carries their current prescription, so saving it updates the customer too.
   // Editing an older order leaves the customer's current prescription alone.
-  const latest = !existing || !data.orders.some((x) => x.customerId === o.customerId && x.id !== o.id
-    && (x.date > o.date || (x.date === o.date && x.number > o.number)))
+  const latest = isLatest
 
-  // What stops the order moving on from a step (beyond the fields the browser checks itself).
-  function problem(n: number) {
-    if (!o) return ''
-    if (STEPS[n].key === 'customer') {
-      if (!o.customerId) return 'Choose the customer.'
-      if (!(o.shopNo > 0)) return 'Enter the shop order number.'
-      if (data.orders.some((x) => x.shopNo === o.shopNo && x.id !== o.id)) return `Order no. ${o.shopNo} is already used.`
-      if (o.status === 'Delivered' && !o.deliveredOn) return 'Enter the delivery date.'
-    }
-    if (STEPS[n].key === 'items') {
-      if (o.items.length === 0) return 'Add an eyewear, a frame or a lens before moving on.'
-      const half = eyewear.find((g) => !g.frame || !g.lens)
-      if (half) return `Eyewear ${half.no} has no ${half.frame ? 'lens' : 'frame'} yet. Edit it, or remove it.`
-    }
-    return ''
+  // The core's first problem with the order, if it is on this step or an earlier one (later steps aren't filled in yet).
+  async function problemUpTo(n: number) {
+    const p = o && (await api.orders.check(o))
+    return p && PART_STEP[p.part] <= n ? p : null
   }
   function goTo(n: number) {
     setReached((r) => Math.max(r, n))
@@ -202,43 +193,36 @@ export default function OrderForm() {
     const n = editor ? depth - editor.base : 0
     if (n > 0 && editor) navigate(-n); else { setEditor(null); move({ item: false }, true) }
   }
-  function next() {
+  async function next() {
     if (!formRef.current?.reportValidity()) return
-    const p = problem(step)
-    if (p) return alert(p)
+    const p = await problemUpTo(step)
+    if (p) return tell(p.message)
     goTo(step + 1)
   }
 
-  function save(e: FormEvent) {
+  async function save(e: FormEvent) {
     e.preventDefault()
     if (!o) return
-    // Every step is checked again here, since edits can jump straight to Review.
-    for (let n = 0; n < STEPS.length; n++) { const p = problem(n); if (p) { goTo(n); return alert(p) } }
     if (STEPS[step].key !== 'review') return next()
+    // Every part is checked again here, since edits can jump straight to Review.
+    const p = await problemUpTo(STEPS.length)
+    if (p) { goTo(PART_STEP[p.part]); return tell(p.message) }
+    // The core checks the order again, gives a new one its invoice number and updates the customer's prescription.
     done.current = true
-    const rx = structuredClone(o.prescription)
-    setData((d) => ({
-      ...d,
-      // A finished draft takes the next free number now, in case other orders were saved meanwhile.
-      orders: upsert(d.orders, existing ? o : { ...o, number: nextNumber(d) }),
-      drafts: d.drafts.filter((x) => x.id !== o.id),
-      customers: latest ? d.customers.map((c) => (c.id === o.customerId ? { ...c, prescription: rx } : c)) : d.customers,
-    }))
-    leave()
+    api.orders.save(o).then(leave, (e) => { done.current = false; showError(e) })
   }
 
   function keepDraft() {
     if (!o) return
     done.current = true
-    if (started(o)) setData((d) => ({ ...d, drafts: upsert(d.drafts, { ...o, updatedAt: new Date().toISOString() }) }))
-    leave()
+    if (started(o)) api.drafts.save(o).then(leave, showError)
+    else leave()
   }
 
-  function discard() {
-    if (!o || !confirm('Discard this draft order?')) return
+  async function discard() {
+    if (!o || !(await ask('Discard this draft order?'))) return
     done.current = true
-    setData((d) => ({ ...d, drafts: d.drafts.filter((x) => x.id !== o.id) }))
-    leave()
+    api.drafts.discard(o.id).then(leave, showError)
   }
 
   const isDraft = !existing && data.drafts.some((x) => x.id === o.id)
@@ -347,7 +331,7 @@ export default function OrderForm() {
                         <b className="item-card-price">{money(total, cur)}</b>
                         <KebabMenu label={`Actions for ${title}`} items={[
                           { label: 'Edit', icon: Pencil, onSelect: () => openEditor({ mode: 'eyewear', title, set: g.set, frame: g.frame?.item, lens: g.lens?.item }) },
-                          { label: 'Remove', icon: Trash2, danger: true, onSelect: () => confirm(`Remove ${title}, with its frame and lens?`) && set({ items: o.items.filter((x) => x.set !== g.set) }) },
+                          { label: 'Remove', icon: Trash2, danger: true, onSelect: async () => (await ask(`Remove ${title}, with its frame and lens?`)) && set({ items: o.items.filter((x) => x.set !== g.set) }) },
                         ]} />
                       </li>
                     )

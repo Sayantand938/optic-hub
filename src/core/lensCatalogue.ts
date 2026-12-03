@@ -1,6 +1,6 @@
 // Lens price list supplied by the client (172 products). Loaded into the app's own lens catalogue,
 // where prices can be edited.
-import type { LensProduct } from './types'
+import type { LensProduct } from '../types'
 
 type Row = [type: string, name: string, material: string, coating: string, index: string, mrp: number, price: number, features: string]
 

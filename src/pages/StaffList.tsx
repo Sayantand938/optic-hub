@@ -2,13 +2,15 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { BadgeIndianRupee, CalendarDays, Contact, Mail, MapPin, NotebookPen, Pencil, Phone, PhoneForwarded, Trash2, UserPlus } from 'lucide-react'
 import { useStore } from '../store'
+import { api, showError } from '../api'
 import { Avatar, Empty, KebabMenu, PageHeader, profileLine, Search } from '../components'
 import { formatDate, fullName, matches, money } from '../utils'
 import type { Staff } from '../types'
+import { ask } from '../platform'
 
 /** /staff — everyone who works at the shop, with their salary. */
 export default function StaffList() {
-  const { data, setData } = useStore()
+  const { data } = useStore()
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const q = query.trim().toLowerCase()
@@ -17,8 +19,8 @@ export default function StaffList() {
   const working = data.staff.filter((s) => s.active)
   const payroll = working.reduce((sum, s) => sum + s.salary, 0)
 
-  function remove(s: Staff) {
-    if (confirm(`Delete ${fullName(s)}?`)) setData((d) => ({ ...d, staff: d.staff.filter((x) => x.id !== s.id) }))
+  async function remove(s: Staff) {
+    if (await ask(`Delete ${fullName(s)}?`)) api.staff.remove(s.id).catch(showError)
   }
 
   return (

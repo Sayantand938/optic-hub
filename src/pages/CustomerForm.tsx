@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
 import { Eye, NotebookPen, Save, UserRound } from 'lucide-react'
-import { upsert, useStore } from '../store'
+import { useStore } from '../store'
+import { api, showError } from '../api'
 import { Field, FormSection, NotFound, PersonFields, RxFields, SubPageHeader, useGoBack } from '../components'
 import { emptyPerson, emptyPrescription, fullName, isoDate, uid } from '../utils'
 import type { Customer } from '../types'
@@ -11,7 +12,7 @@ const blank = (): Customer => ({ id: uid(), ...emptyPerson(), notes: '', created
 /** /customers/new and /customers/:id/edit */
 export default function CustomerForm() {
   const { id } = useParams()
-  const { data, setData } = useStore()
+  const { data } = useStore()
   const goBack = useGoBack('/customers')
   const existing = id ? data.customers.find((c) => c.id === id) : undefined
   const [c, setC] = useState<Customer | null>(() => (id ? (existing ? structuredClone(existing) : null) : blank()))
@@ -23,8 +24,7 @@ export default function CustomerForm() {
   function save(e: FormEvent) {
     e.preventDefault()
     if (!c || !c.name.trim()) return
-    setData((d) => ({ ...d, customers: upsert(d.customers, { ...c, name: c.name.trim(), email: c.email.trim(), city: c.city.trim() }) }))
-    goBack()
+    api.customers.save(c).then(goBack, showError)
   }
 
   return (
