@@ -571,6 +571,8 @@ button.rx-pick:hover { border-color:var(--faint); }
 button.rx-pick:focus-visible { outline:2px solid var(--brand); outline-offset:1px; }
 button.rx-pick.empty { color:var(--faint); font-weight:500; }
 button.rx-pick.minus { color:var(--minus); }
+input.rx-type { font-variant-numeric:tabular-nums; font-size:14px; font-weight:550; }
+input.rx-type::placeholder { color:var(--faint); font-weight:500; }
 
 html:has(dialog.picker[open]) { overflow:hidden; }
 .picker { border:0; padding:0; margin:auto auto 0; width:100%; max-width:100%; max-height:92dvh; background:var(--surface); color:var(--ink);

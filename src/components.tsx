@@ -100,9 +100,20 @@ export function AxisDial({ eye }: { eye: Eye }) {
 const RX_COLS = ['sph', 'cyl', 'axis', 'va'] as const
 type RxCol = (typeof RX_COLS)[number]
 
-/** One prescription cell: shows the value and opens the wheel picker when tapped. */
+/** The axis is typed, 0 to 180: a wheel of 181 values was slow to scroll. */
+function AxisInput({ title, value, onChange }: { title: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <input className="rx-cell rx-type" aria-label={title} inputMode="numeric" pattern="[0-9]*" maxLength={3} placeholder="–"
+      value={value} onFocus={(e) => e.currentTarget.select()}
+      onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 3))}
+      onBlur={(e) => { const v = e.currentTarget.value; if (v) onChange(String(Math.min(180, Number(v)))) }} />
+  )
+}
+
+/** One prescription cell: shows the value and opens the wheel picker when tapped (the axis is typed instead). */
 function RxInput({ kind, title, value, onChange }: { kind: RxKind; title: string; value: string; onChange: (v: string) => void }) {
   const [open, setOpen] = useState(false)
+  if (kind === 'axis') return <AxisInput title={title} value={value} onChange={onChange} />
   const power = kind === 'sph' || kind === 'cyl' || kind === 'add'
   return (
     <>

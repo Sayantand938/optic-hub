@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import {
   BadgeIndianRupee, BookOpenText, ChevronRight, Contact, LayoutDashboard, MapPin, Phone, ReceiptText,
-  Settings as Cog, Sparkles, Stethoscope, TriangleAlert, UserRound, UserRoundPlus, Users, type LucideIcon,
+  Settings as Cog, Sparkles, Stethoscope, TriangleAlert, UserRound, Users, type LucideIcon,
 } from 'lucide-react'
 import { useStore } from '../store'
 import { ExternalLink } from '../components'
@@ -45,7 +45,6 @@ export default function Home() {
       title: 'People',
       tiles: [
         { to: '/customers', label: 'Customers', note: `${data.customers.length} on file`, icon: Users },
-        { to: '/customers/new', label: 'Add customer', note: 'With prescription', icon: UserRoundPlus },
         { to: '/consultants', label: 'Consultants', note: `${data.consultants.filter((c) => c.active).length} active`, icon: Stethoscope },
         { to: '/staff', label: 'Staff', note: `${data.staff.filter((s) => s.active).length} working`, icon: Contact },
       ],
