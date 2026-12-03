@@ -20,7 +20,7 @@ for (const file of files(src)) {
   if (text.includes('optical-shop-data')) problems.push(`${rel}: touches the stored records (only src/core may)`)
   // Dialogs, files, printing and the clipboard differ in the desktop app: they go through src/platform.ts.
   if (rel !== 'platform.ts') {
-    for (const [re, what] of [[/(?<![\w.])(?:window\.)?(alert|confirm|prompt)\(/g, 'a browser dialog'], [/window\.print\(|navigator\.clipboard|createObjectURL|type="file"/g, 'a browser-only feature']]) {
+    for (const [re, what] of [[/(?<![\w.])(?:window\.)?(alert|confirm|prompt)\(/g, 'a browser dialog'], [/window\.print\(|navigator\.clipboard|navigator\.share|createObjectURL|type="file"/g, 'a browser-only feature'], [/<a [^>]*href=\{?[`'"](tel|sms|mailto|https?):|target="_blank"/g, 'a link to another app (use <ExternalLink>)']]) {
       for (const m of text.matchAll(re)) {
         const line = text.slice(0, m.index).split('\n').length
         // A function of the page's own that happens to be called confirm() is fine.

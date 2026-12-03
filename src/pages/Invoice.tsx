@@ -2,10 +2,10 @@ import { Fragment, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Check, Copy, Glasses, MessageCircle, MessageSquareText, Pencil, Printer, Share2 } from 'lucide-react'
 import { useStore } from '../store'
-import { AxisDial, Chips, NotFound, powerClass, SubPageHeader } from '../components'
+import { AxisDial, Chips, NotFound, powerClass, SubPageHeader, ExternalLink } from '../components'
 import { formatDate, fullName, groupItems, money, nearSph, pdTotal, totals } from '../utils'
 import type { Customer, Eye, Order, OrderItem, Settings } from '../types'
-import { copyText, printPage, tell } from '../platform'
+import { canShare, canText, copyText, printPage, shareText, tell } from '../platform'
 
 type Format = 'a4' | 'a5' | 'receipt'
 const PAGE_RULES: Record<Format, string> = {
@@ -95,7 +95,6 @@ export default function Invoice() {
   const saved = savings(order) + order.discount
   const text = invoiceText(settings, order, customer)
   const phone = customer ? dialable(customer.phone, settings.currency) : ''
-  const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
   const shopPhones = [settings.phone, settings.altPhone].filter(Boolean).join(' / ')
 
   async function copy() {
@@ -115,14 +114,16 @@ export default function Invoice() {
       <section className="panel share-bar no-print" aria-labelledby="share-title">
         <h2 id="share-title">Send or print</h2>
         <div className="share-actions">
-          <a className="btn share-wa" href={`https://wa.me/${phone}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
+          <ExternalLink className="btn share-wa" href={`https://wa.me/${phone}?text=${encodeURIComponent(text)}`}>
             <MessageCircle aria-hidden="true" />WhatsApp
-          </a>
-          <a className="btn" href={`sms:${phone ? '+' + phone : ''}?body=${encodeURIComponent(text)}`}>
-            <MessageSquareText aria-hidden="true" />Message
-          </a>
-          {canShare && (
-            <button type="button" className="btn" onClick={() => navigator.share({ title: `Invoice #${order.number}`, text }).catch(() => {})}>
+          </ExternalLink>
+          {canText() && (
+            <ExternalLink className="btn" href={`sms:${phone ? '+' + phone : ''}?body=${encodeURIComponent(text)}`}>
+              <MessageSquareText aria-hidden="true" />Message
+            </ExternalLink>
+          )}
+          {canShare() && (
+            <button type="button" className="btn" onClick={() => void shareText(`Invoice #${order.number}`, text)}>
               <Share2 aria-hidden="true" />Share
             </button>
           )}

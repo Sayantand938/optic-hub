@@ -45,6 +45,31 @@ export async function printPage(): Promise<void> {
   window.print()
 }
 
+/**
+ * Open a link in the app that handles it: the phone dialer (tel:), SMS (sms:), email (mailto:) or the
+ * web browser / WhatsApp (https:). In a browser the page's own link does this; inside the desktop app a
+ * link would open in the app's own window, so it goes to Tauri's opener plugin (@tauri-apps/plugin-opener, `openUrl()`).
+ */
+export async function openExternal(url: string): Promise<void> {
+  if (isDesktop()) {
+    const { invoke } = (window as unknown as { __TAURI_INTERNALS__: { invoke: (cmd: string, args: object) => Promise<unknown> } }).__TAURI_INTERNALS__
+    await invoke('plugin:opener|open_url', { url })
+  } else {
+    window.open(url, '_blank', 'noreferrer')
+  }
+}
+
+/** Whether the system share sheet exists (phones and some browsers; not the desktop app). */
+export const canShare = () => !isDesktop() && typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+
+/** Text messages need a phone; desktops usually have no app for sms: links. */
+export const canText = () => !isDesktop()
+
+/** Open the system share sheet with this text. Cancelling it is not an error. */
+export async function shareText(title: string, text: string): Promise<void> {
+  await navigator.share({ title, text }).catch(() => {})
+}
+
 /** Copy text to the clipboard. Tauri: `writeText()` from @tauri-apps/plugin-clipboard-manager. */
 export async function copyText(text: string): Promise<void> {
   await navigator.clipboard.writeText(text)

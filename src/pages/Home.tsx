@@ -4,6 +4,7 @@ import {
   Settings as Cog, Sparkles, Stethoscope, TriangleAlert, UserRound, UserRoundPlus, Users, type LucideIcon,
 } from 'lucide-react'
 import { useStore } from '../store'
+import { ExternalLink } from '../components'
 import { greeting, isoDate } from '../utils'
 
 interface Tile { to: string; label: string; note: string; icon: LucideIcon; alert?: string }
@@ -81,7 +82,7 @@ export default function Home() {
           {s.address && <li><MapPin aria-hidden="true" /><span>{s.address}</span></li>}
           {phones.length > 0 && (
             <li><Phone aria-hidden="true" /><span>{phones.map((p, i) => (
-              <span key={p}>{i > 0 && ' / '}<a className="num-text" href={`tel:${p.replace(/\s/g, '')}`}>{p}</a></span>
+              <span key={p}>{i > 0 && ' / '}<ExternalLink className="num-text" href={`tel:${p.replace(/\s/g, '')}`}>{p}</ExternalLink></span>
             ))}</span></li>
           )}
           {s.owner && <li><UserRound aria-hidden="true" /><span>{s.owner}</span></li>}

@@ -4,7 +4,7 @@ import {
 } from 'lucide-react'
 import { useStore } from '../store'
 import { api, showError } from '../api'
-import { KebabMenu, NotFound, powerClass, profileLine, STATUS_ICONS, statusClass, SubPageHeader } from '../components'
+import { KebabMenu, NotFound, powerClass, profileLine, STATUS_ICONS, statusClass, SubPageHeader, ExternalLink } from '../components'
 import { formatDate, fullName, money, nearSph, pdTotal, totals } from '../utils'
 import type { Eye as EyeRx, Prescription } from '../types'
 import { ask, tell } from '../platform'
@@ -83,9 +83,9 @@ export default function CustomerView() {
         <section className="panel detail-card">
           <h2><UserRound aria-hidden="true" />Contact details</h2>
           <ul className="facts">
-            <li><Phone aria-hidden="true" />{c.phone ? <a className="num-text" href={`tel:${c.phone.replace(/\s/g, '')}`}>{c.phone}</a> : '–'}</li>
-            {c.altPhone && <li><PhoneForwarded aria-hidden="true" /><a className="num-text" href={`tel:${c.altPhone.replace(/\s/g, '')}`}>{c.altPhone}</a></li>}
-            {c.email && <li><Mail aria-hidden="true" /><a className="truncate" href={`mailto:${c.email}`}>{c.email}</a></li>}
+            <li><Phone aria-hidden="true" />{c.phone ? <ExternalLink className="num-text" href={`tel:${c.phone.replace(/\s/g, '')}`}>{c.phone}</ExternalLink> : '–'}</li>
+            {c.altPhone && <li><PhoneForwarded aria-hidden="true" /><ExternalLink className="num-text" href={`tel:${c.altPhone.replace(/\s/g, '')}`}>{c.altPhone}</ExternalLink></li>}
+            {c.email && <li><Mail aria-hidden="true" /><ExternalLink className="truncate" href={`mailto:${c.email}`}>{c.email}</ExternalLink></li>}
             {c.city && <li><MapPin aria-hidden="true" />{c.city}</li>}
             <li><CalendarDays aria-hidden="true" />Customer since {formatDate(c.createdAt)}</li>
           </ul>

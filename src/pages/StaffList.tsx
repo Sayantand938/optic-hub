@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { BadgeIndianRupee, CalendarDays, Contact, Mail, MapPin, NotebookPen, Pencil, Phone, PhoneForwarded, Trash2, UserPlus } from 'lucide-react'
 import { useStore } from '../store'
 import { api, showError } from '../api'
-import { Avatar, Empty, KebabMenu, PageHeader, profileLine, Search } from '../components'
+import { Avatar, Empty, KebabMenu, PageHeader, profileLine, Search, ExternalLink } from '../components'
 import { formatDate, fullName, matches, money } from '../utils'
 import type { Staff } from '../types'
 import { ask } from '../platform'
@@ -46,7 +46,7 @@ export default function StaffList() {
               ]} />
             </div>
             <ul className="facts">
-              <li><Phone aria-hidden="true" />{s.phone ? <a className="num-text" href={`tel:${s.phone.replace(/\s/g, '')}`}>{s.phone}</a> : '—'}</li>
+              <li><Phone aria-hidden="true" />{s.phone ? <ExternalLink className="num-text" href={`tel:${s.phone.replace(/\s/g, '')}`}>{s.phone}</ExternalLink> : '—'}</li>
               {s.altPhone && <li><PhoneForwarded aria-hidden="true" /><span className="num-text">{s.altPhone}</span></li>}
               {s.email && <li><Mail aria-hidden="true" /><span className="truncate">{s.email}</span></li>}
               {s.city && <li><MapPin aria-hidden="true" />{s.city}</li>}

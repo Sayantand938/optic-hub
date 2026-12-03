@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type AnchorHTMLAttributes } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
 import { cleanPhone, hueOf, initials, nearSph, pdTotal } from './utils'
 import { RxPicker, type RxKind } from './RxPicker'
 import { Select } from './Select'
+import { isDesktop, openExternal } from './platform'
 import { ArrowLeft, Ban, CircleCheck, SearchX, Clock, Eye as Eye_, FlaskConical, EllipsisVertical, Pill, Ruler, PackageCheck, Search as SearchIcon, X, type LucideIcon } from 'lucide-react'
 import { AGE_GROUPS, GENDERS, SALUTATIONS, type Eye, type OrderStatus, type Person, type Prescription } from './types'
 
@@ -368,5 +369,19 @@ export function FormSection({ title, icon: Icon, children }: { title: string; ic
       <h2><Icon aria-hidden="true" />{title}</h2>
       <div className="form">{children}</div>
     </section>
+  )
+}
+
+/**
+ * A link to another app: phone (tel:), SMS (sms:), email (mailto:), WhatsApp or the web.
+ * In a browser it is an ordinary link; in the desktop app it opens through src/platform.ts.
+ */
+export function ExternalLink({ href, children, ...rest }: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href' | 'target'> & { href: string }) {
+  const web = /^https?:/.test(href)
+  return (
+    <a href={href} {...rest} {...(web ? { target: '_blank', rel: 'noreferrer' } : {})}
+      onClick={(e) => { if (isDesktop()) { e.preventDefault(); void openExternal(href) } }}>
+      {children}
+    </a>
   )
 }
