@@ -1157,3 +1157,13 @@ a.tl-body:focus-visible { outline:2px solid var(--brand); }
   .review-list > div { grid-template-columns:minmax(0,1fr) auto; }
   .review-list dt { grid-column:1; } .review-list dd { grid-column:1 / -1; grid-row:2; } .review-list .btn { grid-column:2; grid-row:1; }
 }
+
+/* Order book: a range of days */
+.book-range { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.book-range .field { min-width:0; }
+.book-range input { width:100%; min-width:0; padding-inline:10px; }
+.book-presets { display:flex; gap:6px; flex-wrap:wrap; }
+.book-presets .btn[aria-pressed=true] { border-color:var(--brand); color:var(--brand); background:var(--brand-soft); }
+.book-group { display:flex; flex-direction:column; gap:8px; }
+.book-group-head { margin:6px 0 0; font-size:13.5px; font-weight:600; color:var(--muted); gap:8px; }
+.book-group-head span { min-width:22px; padding:0 7px; border-radius:99px; background:var(--surface-2); border:1px solid var(--line); font-size:11.5px; line-height:18px; text-align:center; font-variant-numeric:tabular-nums; }
