@@ -1,0 +1,92 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { AGE_GROUPS, GENDERS, SALUTATIONS, type Consultant, type Customer, type Data, type Person, type Prescription } from './types'
+import { emptyEye, emptyLens, emptyPrescription } from './utils'
+import { seed } from './seed'
+
+const KEY = 'optical-shop-data-v1'
+
+export function isData(v: unknown): v is Data {
+  const d = v as Data
+  return !!d && Array.isArray(d.customers) && Array.isArray(d.consultants) && Array.isArray(d.orders) &&
+    typeof d.settings?.shopName === 'string' && typeof d.settings?.currency === 'string'
+}
+
+const oneOf = <T extends string>(list: readonly T[], v: unknown): T | '' => (list as readonly unknown[]).includes(v) ? (v as T) : ''
+
+/** Person fields from a record of any version. Older records had a "Dr." prefix in the name and an address instead of a city. */
+function person(p: any): Person {
+  let name = String(p.name ?? '').trim()
+  let salutation = oneOf(SALUTATIONS, p.salutation)
+  const m = name.match(/^(Mr|Mrs|Ms|Miss|Dr|Master)\.?\s+(.+)$/i)
+  if (!salutation && m) {
+    salutation = SALUTATIONS.find((s) => s.replace('.', '').toLowerCase() === m[1].toLowerCase()) ?? ''
+    name = m[2]
+  }
+  const city = typeof p.city === 'string' ? p.city : String(p.address ?? '').split(',').pop()!.trim()
+  return {
+    salutation, name, gender: oneOf(GENDERS, p.gender), ageGroup: oneOf(AGE_GROUPS, p.ageGroup),
+    phone: String(p.phone ?? ''), altPhone: String(p.altPhone ?? ''), email: String(p.email ?? ''), city,
+  }
+}
+
+const str = (v: unknown) => (v === undefined || v === null ? '' : String(v))
+const lens = (l: any) => ({ ...emptyLens(), sph: str(l?.sph), cyl: str(l?.cyl), axis: str(l?.axis), va: str(l?.va) })
+const eye = (e: any) => ({ ...emptyEye(), ...lens(e), add: str(e?.add), nearVa: str(e?.nearVa), cl: lens(e?.cl) })
+/** Prescriptions saved before VA, near VA, contact lens rows and monocular PD existed get those fields empty. */
+function prescription(p: any): Prescription {
+  if (!p) return emptyPrescription()
+  return { right: eye(p.right), left: eye(p.left), pd: str(p.pd), pdRight: str(p.pdRight), pdLeft: str(p.pdLeft) }
+}
+
+/** Brings saved or imported data up to the current record shape. */
+export function normalize(d: Data): Data {
+  return {
+    ...d,
+    customers: d.customers.map((c: any): Customer => ({
+      id: c.id, createdAt: c.createdAt ?? '', prescription: prescription(c.prescription), notes: c.notes ?? '', ...person(c),
+    })),
+    orders: d.orders.map((o: any) => ({ ...o, prescription: prescription(o.prescription) })),
+    consultants: d.consultants.map((c: any): Consultant => ({
+      id: c.id, ...person(c),
+      role: c.role === 'Ophthalmologist' || c.specialization === 'Ophthalmologist' ? 'Ophthalmologist' : 'Optometrist',
+      fee: Number(c.fee) || 0, days: Array.isArray(c.days) ? c.days : [], active: c.active ?? true,
+    })),
+  }
+}
+
+function load(): Data {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null')
+    if (isData(saved)) return normalize(saved)
+  } catch { /* unreadable storage: fall back to sample data */ }
+  return seed()
+}
+
+interface Store { data: Data; setData: (fn: (d: Data) => Data) => void; saveError: boolean }
+const Ctx = createContext<Store | null>(null)
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [data, setData] = useState<Data>(load)
+  const [saveError, setSaveError] = useState(false)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(data))
+      setSaveError(false)
+    } catch {
+      setSaveError(true)
+    }
+  }, [data])
+
+  return <Ctx.Provider value={{ data, setData, saveError }}>{children}</Ctx.Provider>
+}
+
+export function useStore() {
+  const s = useContext(Ctx)
+  if (!s) throw new Error('useStore must be used inside StoreProvider')
+  return s
+}
+
+/** Insert the record, or replace the one with the same id. */
+export const upsert = <T extends { id: string }>(list: T[], item: T) =>
+  list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? item : x)) : [...list, item]

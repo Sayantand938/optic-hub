@@ -1,0 +1,81 @@
+import type { Eye, Lens, Order, Person, Prescription } from './types'
+
+export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+
+/** Local calendar date as YYYY-MM-DD, offset by a number of days. */
+export const isoDate = (offset = 0, from = new Date()) => {
+  const d = new Date(from)
+  d.setDate(d.getDate() + offset)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+
+export const formatDate = (iso: string) =>
+  iso ? new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'
+
+export const money = (n: number, currency: string) =>
+  new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 2 }).format(n)
+
+const round = (n: number) => Math.round(n * 100) / 100
+
+export function totals(o: Pick<Order, 'items' | 'discount' | 'taxRate' | 'advance' | 'status'>) {
+  const subtotal = round(o.items.reduce((s, i) => s + i.qty * i.price, 0))
+  const taxable = Math.max(0, subtotal - o.discount)
+  const tax = round((taxable * o.taxRate) / 100)
+  const total = round(taxable + tax)
+  const balance = o.status === 'Cancelled' ? 0 : round(Math.max(0, total - o.advance))
+  return { subtotal, tax, total, balance }
+}
+
+export const emptyLens = (): Lens => ({ sph: '', cyl: '', axis: '', va: '' })
+export const emptyEye = (): Eye => ({ ...emptyLens(), add: '', nearVa: '', cl: emptyLens() })
+export const emptyPrescription = (): Prescription => ({ right: emptyEye(), left: emptyEye(), pd: '', pdRight: '', pdLeft: '' })
+
+const num = (v: string) => (v.trim() === '' || isNaN(Number(v)) ? null : Number(v))
+
+/** Lens power as optometrists write it: signed, two decimals ("-2.00", "+1.25", "0.00"). Text that is not a number is left alone. */
+export const formatPower = (v: string) => {
+  const n = num(v)
+  return n === null ? v.trim() : n === 0 ? '0.00' : (n > 0 ? '+' : '') + n.toFixed(2)
+}
+
+/** Whole-degree axis, 0–180. */
+export const formatAxis = (v: string) => {
+  const n = num(v)
+  return n === null ? v.trim() : String(Math.min(180, Math.max(0, Math.round(n))))
+}
+
+/** Near SPH = distance SPH + ADD. Blank distance SPH counts as plano. Empty when there is no ADD. */
+export const nearSph = (e: Eye) => {
+  const add = num(e.add)
+  return add === null ? '' : formatPower(String((num(e.sph) ?? 0) + add))
+}
+
+/** Total PD from both monocular values, or '' when either is missing. */
+export const pdTotal = (r: string, l: string) => {
+  const a = num(r), b = num(l)
+  return a === null || b === null ? '' : String(Math.round((a + b) * 10) / 10)
+}
+
+/** Short currency for chart axes: ₹12K, ₹1.2L-style compact notation. */
+export const compactMoney = (n: number, currency: string) =>
+  new Intl.NumberFormat('en-IN', { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }).format(n)
+
+export const greeting = (d = new Date()) => {
+  const h = d.getHours()
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
+}
+
+/** Stable hue (0–359) for a string, used to tint avatars. */
+export const hueOf = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)
+
+export const initials = (name: string) => name.replace(/^(Mr|Mrs|Ms|Miss|Dr|Master)\.?\s+/i, '').split(/\s+/).slice(0, 2).map((w) => w[0] ?? '').join('').toUpperCase()
+
+export const shortDay = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+
+/** Name with salutation, e.g. "Dr. Meera Iyer". */
+export const fullName = (p: Pick<Person, 'salutation' | 'name'>) => [p.salutation, p.name].filter(Boolean).join(' ')
+
+export const emptyPerson = (): Person => ({
+  salutation: '', name: '', gender: '', ageGroup: '', phone: '', altPhone: '', email: '', city: '',
+})

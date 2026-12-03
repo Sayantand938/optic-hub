@@ -1,0 +1,55 @@
+/** One row of lens powers with the visual acuity reached through it. */
+export interface Lens { sph: string; cyl: string; axis: string; va: string }
+
+/**
+ * One eye. sph/cyl/axis/va are the distance (D) row. The near (N) row is not stored:
+ * its SPH is distance SPH + ADD and its CYL and AXIS are the distance ones; only its VA is entered.
+ */
+export interface Eye extends Lens { add: string; nearVa: string; cl: Lens }
+
+/** pd is the total; pdRight and pdLeft are the optional monocular values. All in mm. */
+export interface Prescription { right: Eye; left: Eye; pd: string; pdRight: string; pdLeft: string }
+
+export const SALUTATIONS = ['Mr.', 'Mrs.', 'Ms.', 'Miss', 'Dr.', 'Master'] as const
+export const GENDERS = ['Male', 'Female', 'Other'] as const
+export const AGE_GROUPS = ['Under 13', '13–17', '18–30', '31–45', '46–60', 'Over 60'] as const
+export const ROLES = ['Optometrist', 'Ophthalmologist'] as const
+export type Salutation = (typeof SALUTATIONS)[number]
+export type Gender = (typeof GENDERS)[number]
+export type AgeGroup = (typeof AGE_GROUPS)[number]
+export type Role = (typeof ROLES)[number]
+
+/** Contact details shared by customers and consultants. Empty string means not set yet. */
+export interface Person {
+  salutation: Salutation | ''; name: string; gender: Gender | ''; ageGroup: AgeGroup | ''
+  phone: string; altPhone: string; email: string; city: string
+}
+
+export interface Customer extends Person {
+  id: string; createdAt: string; prescription: Prescription; notes: string
+}
+
+export interface Consultant extends Person {
+  id: string; role: Role; fee: number; days: string[]; active: boolean
+}
+
+export const ORDER_STATUSES = ['Pending', 'In Lab', 'Ready', 'Delivered', 'Cancelled'] as const
+export type OrderStatus = (typeof ORDER_STATUSES)[number]
+
+export interface OrderItem { description: string; qty: number; price: number }
+
+export interface Order {
+  id: string; number: number; customerId: string; consultantId: string
+  date: string; dueDate: string; items: OrderItem[]; discount: number
+  taxRate: number; advance: number; status: OrderStatus
+  prescription: Prescription; notes: string
+}
+
+export interface Settings {
+  shopName: string; phone: string; email: string; address: string; gstin: string
+  currency: string; taxRate: number; deliveryDays: number
+}
+
+export interface Data {
+  customers: Customer[]; consultants: Consultant[]; orders: Order[]; settings: Settings
+}
