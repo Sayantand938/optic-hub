@@ -36,10 +36,20 @@ export default function OrderForm() {
   const sum = totals(o)
   const MoneyIcon = cur === 'INR' ? IndianRupee : Wallet
 
+  // The customer's latest order carries their current prescription, so saving it updates the customer too.
+  // Editing an older order leaves the customer's current prescription alone.
+  const latest = !existing || !data.orders.some((x) => x.customerId === o.customerId && x.id !== o.id
+    && (x.date > o.date || (x.date === o.date && x.number > o.number)))
+
   function save(e: FormEvent) {
     e.preventDefault()
     if (!o) return
-    setData((d) => ({ ...d, orders: upsert(d.orders, o) }))
+    const rx = structuredClone(o.prescription)
+    setData((d) => ({
+      ...d,
+      orders: upsert(d.orders, o),
+      customers: latest ? d.customers.map((c) => (c.id === o.customerId ? { ...c, prescription: rx } : c)) : d.customers,
+    }))
     goBack()
   }
 
@@ -75,7 +85,13 @@ export default function OrderForm() {
         </FormSection>
 
         <FormSection title="Prescription" icon={Eye}>
-          {o.customerId && <p className="form-hint wide">Copied from the customer's record. Changes here apply to this order only.</p>}
+          {o.customerId && (
+            <p className="form-hint wide">
+              {latest
+                ? "Copied from the customer's record. Changes here also update the customer's prescription."
+                : "This is an older order, so changes here don't change the customer's current prescription."}
+            </p>
+          )}
           <RxFields value={o.prescription} onChange={(prescription) => set({ prescription })} />
         </FormSection>
 
