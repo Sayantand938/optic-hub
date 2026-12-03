@@ -96,9 +96,19 @@ export interface Staff extends Person {
 }
 export const DESIGNATIONS = ['Optician', 'Sales associate', 'Lens fitter', 'Receptionist', 'Accountant', 'Helper']
 
+export const APPOINTMENT_STATUSES = ['Booked', 'Visited', 'No-show', 'Cancelled'] as const
+export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number]
+export const APPOINTMENT_REASONS = ['Eye test', 'Contact lens fitting', 'Follow-up', 'Eye checkup']
+
+/** A customer's visit to a consultant, booked for today or a later day. time is HH:MM, 24-hour. */
+export interface Appointment {
+  id: string; customerId: string; consultantId: string; date: string; time: string
+  reason: string; status: AppointmentStatus; notes: string; createdAt: string
+}
+
 /** A new order that was left before it was saved. It gets its real number when it is saved as an order. */
 export interface Draft extends Order { updatedAt: string }
 
 export interface Data {
-  customers: Customer[]; consultants: Consultant[]; staff: Staff[]; orders: Order[]; drafts: Draft[]; lenses: LensProduct[]; settings: Settings
+  customers: Customer[]; consultants: Consultant[]; staff: Staff[]; orders: Order[]; drafts: Draft[]; appointments: Appointment[]; lenses: LensProduct[]; settings: Settings
 }

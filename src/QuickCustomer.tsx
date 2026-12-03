@@ -10,7 +10,9 @@ import type { Customer, Person } from './types'
  * Add a customer without leaving the order form. Starts from what was typed in the search box:
  * digits become the phone number, anything else the name.
  */
-export function QuickCustomer({ initial, onSaved, onClose }: { initial: string; onSaved: (c: Customer) => void; onClose: () => void }) {
+export function QuickCustomer({ initial, onSaved, onClose, hint = 'The prescription on this order is saved to the new customer.' }: {
+  initial: string; onSaved: (c: Customer) => void; onClose: () => void; hint?: string
+}) {
   const ref = useRef<HTMLDialogElement>(null)
   const [p, setP] = useState<Person>(() => {
     const q = initial.trim()
@@ -36,7 +38,7 @@ export function QuickCustomer({ initial, onSaved, onClose }: { initial: string; 
           <h2>New customer</h2>
           <button type="button" className="icon-btn" aria-label="Close" onClick={() => ref.current?.close()}><X /></button>
         </header>
-        <p className="picker-hint">The prescription on this order is saved to the new customer.</p>
+        <p className="picker-hint">{hint}</p>
         <div className="form">
           <PersonFields idPrefix="quick-customer" value={p} onChange={(patch) => setP((x) => ({ ...x, ...patch }))} />
         </div>

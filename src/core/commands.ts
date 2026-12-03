@@ -1,8 +1,8 @@
 // The core's commands: every change to the shop's records, with the rules it must follow.
 // Each one is what the desktop app's Rust core will offer as a Tauri command, under the same name
 // and with the same arguments; src/api.ts is the only caller.
-import type { Consultant, Customer, Data, Draft, LensProduct, Order, OrderStatus, Settings, Staff } from '../types'
-import { ORDER_STATUSES } from '../types'
+import type { Appointment, AppointmentStatus, Consultant, Customer, Data, Draft, LensProduct, Order, OrderStatus, Settings, Staff } from '../types'
+import { APPOINTMENT_STATUSES, DAYS, ORDER_STATUSES } from '../types'
 import { cleanPhone, emptyPrescription, fullName, groupItems, isoDate, nextShopNo, uid, withStatus } from '../utils'
 import { isSaved, read, write } from './db'
 import { isData, normalize } from './migrate'
@@ -39,6 +39,7 @@ export function delete_customer({ id }: { id: string }) {
   const d = read()
   const c = d.customers.find((x) => x.id === id)
   if (c && d.orders.some((o) => o.customerId === id)) fail(`${fullName(c)} has orders and cannot be deleted.`)
+  if (c && d.appointments.some((a) => a.customerId === id)) fail(`${fullName(c)} has appointments and cannot be deleted.`)
   write({ ...d, customers: d.customers.filter((x) => x.id !== id) })
 }
 
@@ -53,6 +54,7 @@ export function delete_consultant({ id }: { id: string }) {
   const d = read()
   const c = d.consultants.find((x) => x.id === id)
   if (c && d.orders.some((o) => o.consultantId === id)) fail(`${fullName(c)} is linked to orders. Mark them inactive instead.`)
+  if (c && d.appointments.some((a) => a.consultantId === id)) fail(`${fullName(c)} has appointments. Mark them inactive instead.`)
   write({ ...d, consultants: d.consultants.filter((x) => x.id !== id) })
 }
 
@@ -188,6 +190,53 @@ export function save_draft({ order }: { order: Order }): Draft {
 export const discard_draft = ({ id }: { id: string }) =>
   change((d) => ({ ...d, drafts: d.drafts.filter((x) => x.id !== id) }))
 
+// ---- Appointments ----------------------------------------------------------------------------
+
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
+/** The weekday of a YYYY-MM-DD date, as consultants' available days name it (Mon … Sun). */
+const weekday = (iso: string) => DAYS[(new Date(iso + 'T00:00:00').getDay() + 6) % 7]
+
+/**
+ * Book or change an appointment. A new booking, or a change of day, time or consultant, must be for today or
+ * later, on one of the consultant's days, and not at a time the consultant is already booked.
+ */
+export function save_appointment({ appointment: a }: { appointment: Appointment }): Appointment {
+  const d = read()
+  const old = d.appointments.find((x) => x.id === a.id)
+  if (!d.customers.some((c) => c.id === a.customerId)) fail('Choose the patient.')
+  const consultant = d.consultants.find((c) => c.id === a.consultantId)
+  if (!consultant) fail('Choose the consultant.')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(a.date)) fail('Choose the day of the appointment.')
+  if (!TIME.test(a.time)) fail('Choose the time of the appointment.')
+  if (!APPOINTMENT_STATUSES.includes(a.status)) fail('Choose a valid status.')
+  const moved = !old || old.date !== a.date || old.time !== a.time || old.consultantId !== a.consultantId
+  if (moved) {
+    const name = fullName(consultant!)
+    if (a.date < isoDate()) fail('Appointments can be booked for today or a later day.')
+    if (!old && !consultant!.active) fail(`${name} is not taking appointments (marked inactive).`)
+    if (consultant!.days.length && !consultant!.days.includes(weekday(a.date)))
+      fail(`${name} sees patients on ${consultant!.days.join(', ')}. Choose one of those days.`)
+  }
+  const clash = a.status === 'Booked' && d.appointments.find((x) => x.id !== a.id && x.status === 'Booked' &&
+    x.consultantId === a.consultantId && x.date === a.date && x.time === a.time)
+  if (clash) {
+    const [h, m] = a.time.split(':').map(Number)
+    fail(`${fullName(consultant!)} already has an appointment at ${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'} that day.`)
+  }
+  const appointment = { ...a, id: a.id || uid(), reason: t(a.reason), notes: t(a.notes), createdAt: a.createdAt || isoDate() }
+  write({ ...d, appointments: upsert(d.appointments, appointment) })
+  return appointment
+}
+
+export function set_appointment_status({ id, status }: { id: string; status: AppointmentStatus }): Appointment {
+  const a = read().appointments.find((x) => x.id === id)
+  if (!a) fail('That appointment no longer exists.')
+  return save_appointment({ appointment: { ...a!, status } })
+}
+
+export const delete_appointment = ({ id }: { id: string }) =>
+  change((d) => ({ ...d, appointments: d.appointments.filter((x) => x.id !== id) }))
+
 // ---- Whole data ------------------------------------------------------------------------------
 
 export const export_data = (): string => JSON.stringify(read(), null, 2)
@@ -208,10 +257,10 @@ export function load_sample_data(): Data {
   return d
 }
 
-/** Delete every customer, order, consultant and staff member; the lens catalogue and shop details stay. */
+/** Delete every customer, order, appointment, consultant and staff member; the lens catalogue and shop details stay. */
 export function clear_records(): Data {
   const { lenses, settings } = read()
-  const d: Data = { customers: [], consultants: [], staff: [], orders: [], drafts: [], lenses, settings }
+  const d: Data = { customers: [], consultants: [], staff: [], orders: [], drafts: [], appointments: [], lenses, settings }
   write(d)
   return d
 }

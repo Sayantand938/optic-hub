@@ -1,13 +1,14 @@
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
-  CalendarDays, ClipboardList, Eye, History, Mail, MapPin, NotebookPen, Pencil, Phone, PhoneForwarded, Pill, Plus, Trash2, UserRound, UserRoundPlus,
+  CalendarClock, CalendarDays, CalendarPlus, ClipboardList, Eye, History, Mail, MapPin, NotebookPen, Pencil, Phone, PhoneForwarded, Pill, Plus, Trash2, UserRound, UserRoundPlus,
 } from 'lucide-react'
 import { useStore } from '../store'
 import { api, showError } from '../api'
 import { KebabMenu, NotFound, powerClass, profileLine, STATUS_ICONS, statusClass, SubPageHeader, ExternalLink } from '../components'
-import { formatDate, fullName, money, nearSph, pdTotal, totals } from '../utils'
+import { formatDate, fullName, isoDate, money, nearSph, pdTotal, totals } from '../utils'
 import type { Eye as EyeRx, Prescription } from '../types'
 import { ask, tell } from '../platform'
+import { timeText } from './Appointments'
 
 const dash = (v: string) => v.trim() || '–'
 
@@ -60,11 +61,14 @@ export default function CustomerView() {
   const spent = live.reduce((s, o) => s + totals(o).total, 0)
   const due = live.reduce((s, o) => s + totals(o).balance, 0)
   const consultant = (cid: string) => data.consultants.find((d) => d.id === cid)
+  const upcoming = data.appointments.filter((a) => a.customerId === c.id && a.status === 'Booked' && a.date >= isoDate())
+    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
 
   async function remove() {
     if (!c) return
     // The core refuses a customer who has orders; asking first would only lead to that refusal.
     if (orders.length) return tell(`${fullName(c)} has orders and cannot be deleted.`)
+    if (data.appointments.some((a) => a.customerId === c.id)) return tell(`${fullName(c)} has appointments and cannot be deleted.`)
     if (!(await ask(`Delete ${fullName(c)}?`))) return
     api.customers.remove(c.id).then(() => navigate('/customers', { replace: true }), showError)
   }
@@ -74,6 +78,7 @@ export default function CustomerView() {
       <SubPageHeader title={fullName(c)} subtitle={profileLine(c) || undefined} {...back}>
         <KebabMenu label={`Actions for ${fullName(c)}`} items={[
           { label: 'New order', icon: Plus, onSelect: () => navigate(`/orders/new?customer=${c.id}`) },
+          { label: 'Book appointment', icon: CalendarPlus, onSelect: () => navigate(`/appointments/new?customer=${c.id}`) },
           { label: 'Edit', icon: Pencil, onSelect: () => navigate(`/customers/${c.id}/edit`) },
           { label: 'Delete', icon: Trash2, danger: true, onSelect: remove },
         ]} />
@@ -100,6 +105,23 @@ export default function CustomerView() {
           <h2><Eye aria-hidden="true" />Prescription</h2>
           <RxDetails rx={c.prescription} />
         </section>
+
+        {upcoming.length > 0 && (
+          <section className="panel detail-card">
+            <h2><CalendarClock aria-hidden="true" />Upcoming appointments</h2>
+            <ul className="facts">
+              {upcoming.map((a) => {
+                const doc = consultant(a.consultantId)
+                return (
+                  <li key={a.id}><CalendarClock aria-hidden="true" />
+                    <Link to={`/appointments?date=${a.date}`}>{formatDate(a.date)}, {timeText(a.time)}</Link>
+                    {doc && <span className="muted"> with {fullName(doc)}</span>}
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )}
 
         {c.notes.trim() && (
           <section className="panel detail-card">

@@ -8,7 +8,7 @@
 // (Tauri matches them by name, in camelCase) and returning Result<T, String>, the String being the message shown.
 import { CoreError, dispatch, type CommandName, type Commands, type OrderProblem } from './core'
 import { isDesktop, tell } from './platform'
-import type { Consultant, Customer, Data, Draft, LensProduct, Order, OrderStatus, Settings, Staff } from './types'
+import type { Appointment, AppointmentStatus, Consultant, Customer, Data, Draft, LensProduct, Order, OrderStatus, Settings, Staff } from './types'
 
 /** A request the core refused, with a message for the person using the app. */
 export class ApiError extends Error {}
@@ -89,6 +89,12 @@ export const api = {
     save: (order: Order): Promise<Order> => call('save_order', { order }),
     setStatus: (id: string, status: OrderStatus): Promise<Order> => call('set_order_status', { id, status }),
     remove: (id: string) => call('delete_order', { id }),
+  },
+  appointments: {
+    /** Book or change an appointment; refused for a past day, a consultant's day off or a time already taken. */
+    save: (appointment: Appointment): Promise<Appointment> => call('save_appointment', { appointment }),
+    setStatus: (id: string, status: AppointmentStatus): Promise<Appointment> => call('set_appointment_status', { id, status }),
+    remove: (id: string) => call('delete_appointment', { id }),
   },
   drafts: {
     /** A draft to carry on with, renumbered if needed; null when it no longer exists. */

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import {
-  BadgeIndianRupee, BookOpenText, ChevronRight, Contact, LayoutDashboard, MapPin, Phone, ReceiptText,
+  BadgeIndianRupee, BookOpenText, CalendarClock, ChevronRight, Contact, LayoutDashboard, MapPin, Phone, ReceiptText,
   Settings as Cog, Sparkles, Stethoscope, TriangleAlert, UserRound, Users, type LucideIcon,
 } from 'lucide-react'
 import { useStore } from '../store'
@@ -33,12 +33,21 @@ export default function Home() {
   const deliveredToday = data.orders.filter((o) => o.deliveredOn === today).length
   const phones = [s.phone, s.altPhone].filter(Boolean)
 
+  const booked = data.appointments.filter((a) => a.status === 'Booked')
+  const bookedToday = booked.filter((a) => a.date === today).length
+  const later = booked.filter((a) => a.date > today).length
   const groups: { title: string; tiles: Tile[] }[] = [
     {
       title: 'Orders',
       tiles: [
         { to: '/orders', label: 'Orders', note: `${open.length} open, ${ready} ready`, icon: ReceiptText },
         { to: '/order-book', label: 'Order book', note: `${placedToday} placed today`, icon: BookOpenText },
+      ],
+    },
+    {
+      title: 'Appointments',
+      tiles: [
+        { to: '/appointments', label: 'Appointment book', note: `${bookedToday} today, ${later} coming up`, icon: CalendarClock },
       ],
     },
     {

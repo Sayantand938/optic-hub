@@ -1,7 +1,7 @@
 // Brings saved or imported data of any earlier version up to the current record shape.
 // Part of the core: in the desktop app this becomes Rust, run when the data file is opened.
 import { DEFAULT_LENSES } from './lensCatalogue'
-import { AGE_GROUPS, GENDERS, SALUTATIONS, type Consultant, type Customer, type Data, type LensProduct, type Person, type Prescription, type Staff } from '../types'
+import { AGE_GROUPS, APPOINTMENT_STATUSES, GENDERS, SALUTATIONS, type Appointment, type Consultant, type Customer, type Data, type LensProduct, type Person, type Prescription, type Staff } from '../types'
 import { cleanPhone, emptyEye, isoDate, emptyLens, emptyPrescription } from '../utils'
 
 export function isData(v: unknown): v is Data {
@@ -89,6 +89,11 @@ export function normalize(d: Data): Data {
     // Saved before the lens catalogue existed: start from the client's price list.
     lenses: Array.isArray(d.lenses) ? d.lenses.map(({ offer: _, ...l }: LensProduct & { offer?: string }) => l) : DEFAULT_LENSES,
     drafts: (Array.isArray(d.drafts) ? d.drafts : []).map((o: any) => ({ ...withoutDue(o), deliveredOn: deliveredOn(o), prescription: prescription(o.prescription), updatedAt: str(o.updatedAt), shopNo: Number(o.shopNo) || 0 })),
+    // Saved before appointments existed: start with none.
+    appointments: (Array.isArray(d.appointments) ? d.appointments : []).map((a: any): Appointment => ({
+      id: str(a.id), customerId: str(a.customerId), consultantId: str(a.consultantId), date: str(a.date), time: str(a.time),
+      reason: str(a.reason), status: oneOf(APPOINTMENT_STATUSES, a.status) || 'Booked', notes: str(a.notes), createdAt: str(a.createdAt),
+    })),
     // Saved before staff existed: start with none.
     staff: (Array.isArray(d.staff) ? d.staff : []).map((s: any): Staff => ({
       id: s.id, ...person(s), designation: str(s.designation), salary: Number(s.salary) || 0, joinedOn: str(s.joinedOn),

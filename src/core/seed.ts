@@ -1,5 +1,5 @@
 import { DEFAULT_LENSES } from './lensCatalogue'
-import type { Customer, Data, Order, OrderItem, OrderStatus, Prescription } from '../types'
+import { DAYS, APPOINTMENT_REASONS, type Appointment, type Customer, type Data, type Order, type OrderItem, type OrderStatus, type Prescription } from '../types'
 import { emptyLens, isoDate, totals } from '../utils'
 
 const rx = (r: string, l: string, pd: string, medicine = ''): Prescription => {
@@ -108,9 +108,34 @@ export function seed(): Data {
     }
   })
 
+  // A week back to two weeks ahead: each consultant sees a few patients on their own days.
+  const appointments: Appointment[] = []
+  const slots = ['10:00', '10:30', '11:00', '11:30', '12:00', '15:00', '15:30', '16:00', '16:30', '17:00', '18:00']
+  for (let offset = -7; offset <= 14; offset++) {
+    const day = isoDate(offset)
+    const weekday = DAYS[(new Date(day + 'T00:00:00').getDay() + 6) % 7]
+    for (const c of consultants) {
+      if (!c.days.includes(weekday)) continue
+      const taken = new Set<string>()
+      const count = Math.floor(rand() * (offset < 0 ? 3 : offset <= 3 ? 4 : 2))
+      for (let k = 0; k < count; k++) {
+        const time = pick(slots)
+        if (taken.has(time)) continue
+        taken.add(time)
+        const r = rand()
+        appointments.push({
+          id: `a${appointments.length + 1}`, customerId: pick(customers).id, consultantId: c.id, date: day, time,
+          reason: pick(APPOINTMENT_REASONS), notes: '', createdAt: isoDate(Math.min(0, offset - 3)),
+          status: offset < 0 ? (r < 0.8 ? 'Visited' : r < 0.92 ? 'No-show' : 'Cancelled') : r < 0.06 ? 'Cancelled' : 'Booked',
+        })
+      }
+    }
+  }
+
   return {
     customers,
     consultants,
+    appointments,
     staff,
     orders,
     drafts: [],

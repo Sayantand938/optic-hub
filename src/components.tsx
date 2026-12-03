@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type AnchorHTMLAttributes } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
-import { cleanPhone, hueOf, initials, nearSph, pdTotal } from './utils'
+import { cleanPhone, emptyEye, hueOf, initials, nearSph, pdTotal } from './utils'
+import { ask } from './platform'
 import { RxPicker, type RxKind } from './RxPicker'
 import { Select } from './Select'
 import { isDesktop, openExternal } from './platform'
-import { ArrowLeft, Ban, CircleCheck, SearchX, Clock, Eye as Eye_, FlaskConical, EllipsisVertical, Pill, Ruler, PackageCheck, Search as SearchIcon, X, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, Ban, CircleCheck, Copy, Eraser, SearchX, Clock, Eye as Eye_, FlaskConical, EllipsisVertical, Pill, Ruler, PackageCheck, Search as SearchIcon, X, type LucideIcon } from 'lucide-react'
 import { AGE_GROUPS, GENDERS, SALUTATIONS, type Eye, type OrderStatus, type Person, type Prescription } from './types'
 
 export const STATUS_ICONS: Record<OrderStatus, LucideIcon> = {
@@ -126,13 +127,30 @@ function RxInput({ kind, title, value, onChange }: { kind: RxKind; title: string
   )
 }
 
-function EyeFields({ side, eye, onChange }: { side: 'right' | 'left'; eye: Eye; onChange: (e: Eye) => void }) {
+/** Whether any power, VA or contact lens value is entered for the eye. */
+const hasValues = (e: Eye) => [e.sph, e.cyl, e.axis, e.va, e.add, e.nearVa, e.cl.sph, e.cl.cyl, e.cl.axis, e.cl.va].some((v) => v.trim())
+
+function EyeFields({ side, eye, onChange, copyFrom }: { side: 'right' | 'left'; eye: Eye; onChange: (e: Eye) => void; copyFrom?: Eye }) {
   const name = side === 'right' ? 'Right eye' : 'Left eye'
+  async function clear() {
+    if (await ask(`Clear every value for the ${name.toLowerCase()}?`)) onChange(emptyEye())
+  }
+  async function copy() {
+    if (!copyFrom) return
+    if (hasValues(eye) && !(await ask('Replace the left eye with the right eye\'s power?'))) return
+    onChange(structuredClone(copyFrom))
+  }
   const hasAdd = eye.add.trim() !== ''
   const near = nearSph(eye)
   return (
     <fieldset className="eye-rx">
       <legend><Eye_ aria-hidden="true" />{name} <span className="muted">({side === 'right' ? 'OD' : 'OS'})</span></legend>
+      <div className="eye-actions">
+        {copyFrom && (
+          <button type="button" className="btn small" disabled={!hasValues(copyFrom)} onClick={copy}><Copy aria-hidden="true" />Same as right eye</button>
+        )}
+        <button type="button" className="btn small" disabled={!hasValues(eye)} onClick={clear}><Eraser aria-hidden="true" />Clear</button>
+      </div>
       <div className="rx-grid">
         <span />
         {RX_COLS.map((c) => <span className="col" key={c}>{c.toUpperCase()}</span>)}
@@ -167,7 +185,7 @@ export function RxFields({ value, onChange }: { value: Prescription; onChange: (
   return (
     <div className="rx-fields wide">
       <EyeFields side="right" eye={value.right} onChange={(right) => onChange({ ...value, right })} />
-      <EyeFields side="left" eye={value.left} onChange={(left) => onChange({ ...value, left })} />
+      <EyeFields side="left" eye={value.left} copyFrom={value.right} onChange={(left) => onChange({ ...value, left })} />
       <fieldset className="pd-rx">
         <legend><Ruler aria-hidden="true" />PD (mm)</legend>
         <div className="pd-grid">

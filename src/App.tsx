@@ -1,12 +1,14 @@
 import { useEffect } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { BookOpenText, Contact, House, Sparkles, LayoutDashboard, Moon, ReceiptText, Settings as Cog, Stethoscope, Sun, TriangleAlert, Users } from 'lucide-react'
+import { BookOpenText, CalendarClock, Contact, House, Sparkles, LayoutDashboard, Moon, ReceiptText, Settings as Cog, Stethoscope, Sun, TriangleAlert, Users } from 'lucide-react'
 import { useStore } from './store'
 import { useTheme } from './theme'
 import { isoDate } from './utils'
 import Home from './pages/Home'
 import Dashboard from './pages/Dashboard'
 import OrderBook from './pages/OrderBook'
+import Appointments from './pages/Appointments'
+import AppointmentForm from './pages/AppointmentForm'
 import Customers from './pages/Customers'
 import Orders from './pages/Orders'
 import Consultants from './pages/Consultants'
@@ -23,7 +25,7 @@ import StaffForm from './pages/StaffForm'
 
 const links = [
   ['/', 'Home', House], ['/dashboard', 'Dashboard', LayoutDashboard], ['/orders', 'Orders', ReceiptText],
-  ['/order-book', 'Order book', BookOpenText], ['/customers', 'Customers', Users],
+  ['/order-book', 'Order book', BookOpenText], ['/appointments', 'Appointments', CalendarClock], ['/customers', 'Customers', Users],
   ['/consultants', 'Consultants', Stethoscope], ['/staff', 'Staff', Contact], ['/lenses', 'Lenses', Sparkles], ['/settings', 'Settings', Cog],
 ] as const
 
@@ -94,6 +96,9 @@ export default function App() {
             <Route path="/" element={<Home />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/order-book" element={<OrderBook />} />
+            <Route path="/appointments" element={<Appointments />} />
+            <Route path="/appointments/new" element={<AppointmentForm />} />
+            <Route path="/appointments/:id/edit" element={<AppointmentForm />} />
             <Route path="/customers" element={<Customers />} />
             <Route path="/customers/new" element={<CustomerForm />} />
             <Route path="/customers/:id" element={<CustomerView />} />
