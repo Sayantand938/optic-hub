@@ -337,13 +337,13 @@ export function useGoBack(fallback: string) {
 }
 
 /** Header for a full page that replaces a dialog: back arrow, title, optional actions. */
-export function SubPageHeader({ title, subtitle, back, backLabel, children }: {
-  title: ReactNode; subtitle?: ReactNode; back: string; backLabel: string; children?: ReactNode
+export function SubPageHeader({ title, subtitle, back, backLabel, onBack, children }: {
+  title: ReactNode; subtitle?: ReactNode; back: string; backLabel: string; onBack?: () => void; children?: ReactNode
 }) {
   const goBack = useGoBack(back)
   return (
     <header className="subpage-head no-print">
-      <button type="button" className="icon-btn back-btn" aria-label={backLabel} title={backLabel} onClick={goBack}><ArrowLeft aria-hidden="true" /></button>
+      <button type="button" className="icon-btn back-btn" aria-label={backLabel} title={backLabel} onClick={onBack ?? goBack}><ArrowLeft aria-hidden="true" /></button>
       <div className="subpage-title"><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>
       {children && <div className="actions">{children}</div>}
     </header>

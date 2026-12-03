@@ -10,22 +10,25 @@ const EYEWEAR_STEPS = ['Frame', 'Lens', 'Check'] as const
  * The order wizard's item page. An eyewear goes Frame → Lens → Check and is saved as a pair;
  * a frame or lens on its own is a single form. Nothing reaches the order until it is saved here.
  */
-export function ItemEditor({ mode, title, frame: frame0, lens: lens0, item, catalogue, cur, onSave, onCancel }: {
+export function ItemEditor({ mode, title, frame: frame0, lens: lens0, item, catalogue, cur, step: asked, onStep, onBack, onSave, onCancel }: {
   mode: 'eyewear' | 'frame' | 'lens'; title: string
   /** An eyewear being changed: its current frame and lens. */
   frame?: OrderItem; lens?: OrderItem
   /** A frame or lens on its own being changed. */
   item?: OrderItem
   catalogue: LensProduct[]; cur: string
+  /** The eyewear step, kept by the order page in the address so the phone's back gesture steps back. */
+  step: number; onStep: (n: number) => void; onBack: () => void
   onSave: (items: OrderItem[]) => void; onCancel: () => void
 }) {
-  const [step, setStep] = useState(0)
   const [frame, setFrame] = useState(frame0)
   const [lens, setLens] = useState(lens0)
   // One set id for the pair, kept for the life of the page.
   const [set] = useState(() => frame0?.set ?? lens0?.set ?? uid())
-  // Steps already reached can be revisited from the step list.
-  const reached = Math.max(step, frame ? 1 : 0, frame && lens ? 2 : 0)
+  // Steps already reached can be revisited from the step list; a step can't be shown before the ones it needs.
+  const reached = frame && lens ? 2 : frame ? 1 : 0
+  const step = Math.min(asked, reached)
+  const setStep = onStep
 
   if (mode !== 'eyewear') {
     const props = { key: mode, startOpen: true, item, cur, onSave: (it: OrderItem) => onSave([it]), onRemove: onCancel, onCancel,
@@ -41,7 +44,7 @@ export function ItemEditor({ mode, title, frame: frame0, lens: lens0, item, cata
   const total = (frame?.price ?? 0) + (lens?.price ?? 0)
   return (
     <section className="item-editor" aria-label={title}>
-      <EditorHead title={title} onBack={step ? () => setStep(step - 1) : onCancel} backLabel={step ? `Back to ${EYEWEAR_STEPS[step - 1].toLowerCase()}` : 'Back to items'} />
+      <EditorHead title={title} onBack={step ? onBack : onCancel} backLabel={step ? `Back to ${EYEWEAR_STEPS[step - 1].toLowerCase()}` : 'Back to items'} />
       <ol className="mini-steps" aria-label="Eyewear steps">
         {EYEWEAR_STEPS.map((s, i) => (
           <li key={s}>
@@ -67,7 +70,7 @@ export function ItemEditor({ mode, title, frame: frame0, lens: lens0, item, cata
           <p className="eyewear-check-total"><span>{title}</span><b>{money(total, cur)}</b></p>
           <div className="product-buttons">
             <button type="button" className="btn" onClick={onCancel}>Cancel</button>
-            <button type="button" className="btn" onClick={() => setStep(1)}>Back</button>
+            <button type="button" className="btn" onClick={onBack}>Back</button>
             <button type="button" className="btn primary" onClick={() => onSave([frame, lens])}><Save aria-hidden="true" />Save eyewear</button>
           </div>
         </div>

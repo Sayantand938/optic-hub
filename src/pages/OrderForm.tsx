@@ -1,13 +1,19 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Check, ClipboardCheck, ClipboardList, Eye, FilePen, Glasses, IndianRupee, Pencil, Plus, Save, ShoppingBag, Sparkles, Trash2, UserPlus, Wallet, X } from 'lucide-react'
 import { upsert, useStore } from '../store'
-import { Field, FormSection, IconButton, KebabMenu, NotFound, RxFields, RxPreview, STATUS_ICONS, statusClass, SubPageHeader, useGoBack } from '../components'
+import { Field, FormSection, IconButton, KebabMenu, NotFound, RxFields, RxPreview, STATUS_ICONS, statusClass, SubPageHeader } from '../components'
 import { Select } from '../Select'
 import { ItemEditor } from '../ItemEditor'
 import { QuickCustomer } from '../QuickCustomer'
 import { emptyPrescription, formatDate, fullName, groupItems, isoDate, money, nextShopNo, totals, uid, withStatus } from '../utils'
 import { ORDER_STATUSES, type Data, type Order, type OrderItem, type OrderStatus, type Payment } from '../types'
+
+/** Where the wizard is: the step, and whether the item page is open and at which eyewear step. */
+interface Spot { step: number; item: boolean; part: number }
+
+/** The address's query as it is right now (taps can come faster than the page re-renders). */
+const liveParams = () => new URLSearchParams(window.location.hash.split('?')[1] ?? '')
 
 const STEPS = [
   { key: 'customer', label: 'Customer' },
@@ -18,7 +24,7 @@ const STEPS = [
 ] as const
 
 /** The item page open over the Items step: a new or changed eyewear, or a frame or lens on its own. */
-interface Editor { key: string; mode: 'eyewear' | 'frame' | 'lens'; title: string; set?: string; frame?: OrderItem; lens?: OrderItem; item?: OrderItem }
+interface Editor { key: string; base: number; mode: 'eyewear' | 'frame' | 'lens'; title: string; set?: string; frame?: OrderItem; lens?: OrderItem; item?: OrderItem }
 
 const nextNumber = (data: Data) => Math.max(1000, ...data.orders.map((o) => o.number)) + 1
 
@@ -38,8 +44,9 @@ const started = (o: Order) => !!o.customerId || o.items.some((i) => i.descriptio
 export default function OrderForm() {
   const { id } = useParams()
   const [params] = useSearchParams()
+  const navigate = useNavigate()
+  const loc = useLocation()
   const { data, setData } = useStore()
-  const goBack = useGoBack('/orders')
   const existing = id ? data.orders.find((o) => o.id === id) : undefined
   const draftId = params.get('draft')
   const [o, setO] = useState<Order | null>(() => {
@@ -56,9 +63,40 @@ export default function OrderForm() {
     return blank(data, data.customers.some((c) => c.id === pre) ? pre : '')
   })
   // Which wizard step is showing, and the item page when one is open over the Items step.
-  const [step, setStep] = useState(0)
-  const [reached, setReached] = useState(() => (id ? STEPS.length - 1 : 0))
+  // The step (and the open item page with its eyewear step) live in the address, one history entry each,
+  // so the phone's back gesture goes back a step instead of leaving the order.
+  const hs = (loc.state ?? {}) as { depth?: number; prev?: Spot }
+  const depth = hs.depth ?? 0
+  const step = Math.min(Math.max(0, Number(params.get('step')) || 0), STEPS.length - 1)
+  const itemOpen = params.get('item') === '1'
+  const part = Math.max(0, Number(params.get('part')) || 0)
+  const here: Spot = { step, item: itemOpen, part }
+  // An order being edited, or a draft reopened, can go to any step: saving checks every step again anyway.
+  const [reached, setReached] = useState(() => (id || params.get('draft') ? STEPS.length - 1 : 0))
   const [editor, setEditor] = useState<Editor | null>(null)
+  function move(to: Partial<Spot>, replace = false) {
+    const t = { ...here, ...to }
+    const p = liveParams()
+    for (const [k, v] of [['step', t.step], ['item', t.item ? 1 : 0], ['part', t.item ? t.part : 0]] as const) v ? p.set(k, String(v)) : p.delete(k)
+    navigate({ search: '?' + p }, { replace, state: replace ? hs : { depth: depth + 1, prev: here } })
+  }
+  // Back one step: the history entry before this one when it is that step, otherwise swap this entry for it.
+  function backTo(to: Partial<Spot>) {
+    const t = { ...here, ...to }
+    const prev = hs.prev
+    if (depth > 0 && prev && prev.step === t.step && prev.item === t.item && (!t.item || prev.part === t.part)) navigate(-1)
+    else move(t, true)
+  }
+  // Leaving the order (saved, draft kept, cancelled): skip the steps' history entries too.
+  // When the order page was the first page opened, go back to its first step, then swap that for the orders list.
+  const leaving = useRef(false)
+  function leave() {
+    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0
+    if (idx > depth) navigate(-(depth + 1))
+    else if (depth > 0) { leaving.current = true; navigate(-depth) }
+    else navigate('/orders', { replace: true })
+  }
+  useEffect(() => { if (leaving.current && depth === 0) { leaving.current = false; navigate('/orders', { replace: true }) } })
   // What was typed in the customer search when "Add new customer" was tapped.
   const [quickAdd, setQuickAdd] = useState<string | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
@@ -77,6 +115,27 @@ export default function OrderForm() {
     }, 400)
     return () => window.clearTimeout(t)
   }, [o, existing, setData])
+  // Name the draft in the address, so reloading the page reopens it at the same step.
+  const draftKnown = !!o && params.get('draft') === o.id
+  const named = !existing && !!o && started(o)
+  useEffect(() => {
+    if (!named || draftKnown || !o) return
+    const p = liveParams(); p.set('draft', o.id); p.delete('customer')
+    navigate({ search: '?' + p }, { replace: true, state: loc.state })
+  }, [named, draftKnown, o, params, navigate, loc.state])
+
+  // A step not yet reached (an old address, or after a reload) falls back to the furthest one reached.
+  useEffect(() => { if (step > reached) move({ step: reached, item: false }, true) })
+  // The back gesture left the item page: close it. A reload can't restore it: drop it from the address.
+  // (Opening it sets the editor a moment before the address changes; that moment is not a back gesture.)
+  const opening = useRef(false)
+  useEffect(() => {
+    if (itemOpen) opening.current = false
+    if (!itemOpen && editor && !opening.current) setEditor(null)
+    else if (itemOpen && (!editor || STEPS[step].key !== 'items')) move({ item: false }, true)
+  })
+  // Each step starts at its top.
+  useEffect(() => { topRef.current?.scrollIntoView({ block: 'start' }) }, [step, itemOpen, part])
 
   if (!o) return <><SubPageHeader title={draftId ? 'Draft not found' : 'Order not found'} {...back} /><NotFound what={draftId ? 'draft' : 'order'} {...back} /></>
   const set = (patch: Partial<Order>) => setO((x) => x && { ...x, ...patch })
@@ -108,7 +167,7 @@ export default function OrderForm() {
     rest.forEach((x, i) => { if (x.kind) last = i })
     const pos = at >= 0 ? at : last + 1
     set({ items: [...rest.slice(0, pos), ...lines, ...rest.slice(pos)] })
-    setEditor(null)
+    closeEditor()
   }
   const MoneyIcon = cur === 'INR' ? IndianRupee : Wallet
 
@@ -133,8 +192,16 @@ export default function OrderForm() {
     }
     return ''
   }
-  const scrollTop = () => topRef.current?.scrollIntoView({ block: 'start' })
-  function goTo(n: number) { setStep(n); setReached((r) => Math.max(r, n)); scrollTop() }
+  function goTo(n: number) {
+    setReached((r) => Math.max(r, n))
+    if (n === step - 1) backTo({ step: n, item: false }); else if (n !== step) move({ step: n, item: false })
+  }
+  function openEditor(e: Omit<Editor, 'key' | 'base'>) { opening.current = true; setEditor({ ...e, key: uid(), base: depth }); move({ item: true, part: 0 }) }
+  // Back through the item page's own history entries to the Items step.
+  function closeEditor() {
+    const n = editor ? depth - editor.base : 0
+    if (n > 0 && editor) navigate(-n); else { setEditor(null); move({ item: false }, true) }
+  }
   function next() {
     if (!formRef.current?.reportValidity()) return
     const p = problem(step)
@@ -157,21 +224,21 @@ export default function OrderForm() {
       drafts: d.drafts.filter((x) => x.id !== o.id),
       customers: latest ? d.customers.map((c) => (c.id === o.customerId ? { ...c, prescription: rx } : c)) : d.customers,
     }))
-    goBack()
+    leave()
   }
 
   function keepDraft() {
     if (!o) return
     done.current = true
     if (started(o)) setData((d) => ({ ...d, drafts: upsert(d.drafts, { ...o, updatedAt: new Date().toISOString() }) }))
-    goBack()
+    leave()
   }
 
   function discard() {
     if (!o || !confirm('Discard this draft order?')) return
     done.current = true
     setData((d) => ({ ...d, drafts: d.drafts.filter((x) => x.id !== o.id) }))
-    goBack()
+    leave()
   }
 
   const isDraft = !existing && data.drafts.some((x) => x.id === o.id)
@@ -181,7 +248,7 @@ export default function OrderForm() {
     <>
       <SubPageHeader title={existing ? `Edit order no. ${o.shopNo}` : `New order no. ${o.shopNo || '–'}`}
         subtitle={existing ? customer(existing.customerId) && fullName(customer(existing.customerId)!)
-          : isDraft ? 'Draft saved automatically. Leave any time and finish it later.' : undefined} {...back}>
+          : isDraft ? 'Draft saved automatically. Leave any time and finish it later.' : undefined} {...back} onBack={leave}>
         {isDraft && <KebabMenu label="Draft actions" items={[{ label: 'Discard draft', icon: Trash2, danger: true, onSelect: discard }]} />}
         {existing && !editor && STEPS[step].key !== 'review' && (
           <button type="button" className="btn small" onClick={() => goTo(STEPS.length - 1)}><ClipboardCheck aria-hidden="true" />Review and save</button>
@@ -259,7 +326,8 @@ export default function OrderForm() {
           {editor ? (
             <div className="wide">
               <ItemEditor key={editor.key} mode={editor.mode} title={editor.title} catalogue={data.lenses} cur={cur}
-                frame={editor.frame} lens={editor.lens} item={editor.item} onSave={saveItems} onCancel={() => { setEditor(null); scrollTop() }} />
+                frame={editor.frame} lens={editor.lens} item={editor.item} step={part} onStep={(n) => (n === part - 1 ? backTo({ part: n }) : n !== part && move({ part: n }))} onBack={() => backTo({ part: part - 1 })}
+                onSave={saveItems} onCancel={closeEditor} />
             </div>
           ) : (
             <div className="item-cards wide">
@@ -278,7 +346,7 @@ export default function OrderForm() {
                         </div>
                         <b className="item-card-price">{money(total, cur)}</b>
                         <KebabMenu label={`Actions for ${title}`} items={[
-                          { label: 'Edit', icon: Pencil, onSelect: () => setEditor({ key: uid(), mode: 'eyewear', title, set: g.set, frame: g.frame?.item, lens: g.lens?.item }) },
+                          { label: 'Edit', icon: Pencil, onSelect: () => openEditor({ mode: 'eyewear', title, set: g.set, frame: g.frame?.item, lens: g.lens?.item }) },
                           { label: 'Remove', icon: Trash2, danger: true, onSelect: () => confirm(`Remove ${title}, with its frame and lens?`) && set({ items: o.items.filter((x) => x.set !== g.set) }) },
                         ]} />
                       </li>
@@ -293,7 +361,7 @@ export default function OrderForm() {
                       <div className="item-card-text"><b>{title}</b><small>{it.description}{it.qty > 1 && ` × ${it.qty}`}</small></div>
                       <b className="item-card-price">{money(it.qty * it.price, cur)}</b>
                       <KebabMenu label={`Actions for ${title}`} items={[
-                        { label: 'Edit', icon: Pencil, onSelect: () => setEditor({ key: uid(), mode: it.kind!, title, item: it }) },
+                        { label: 'Edit', icon: Pencil, onSelect: () => openEditor({ mode: it.kind!, title, item: it }) },
                         { label: 'Remove', icon: Trash2, danger: true, onSelect: () => removeAt(g.i) },
                       ]} />
                     </li>
@@ -309,10 +377,10 @@ export default function OrderForm() {
                 </ul>
               )}
               <div className="product-add-row">
-                <button type="button" className="btn product-add eyewear-add" onClick={() => setEditor({ key: uid(), mode: 'eyewear', title: `Eyewear ${eyewear.length + 1}` })}>
+                <button type="button" className="btn product-add eyewear-add" onClick={() => openEditor({ mode: 'eyewear', title: `Eyewear ${eyewear.length + 1}` })}>
                   <Glasses aria-hidden="true" />Add eyewear <span className="muted">(frame and lens)</span></button>
-                <button type="button" className="btn product-add" onClick={() => setEditor({ key: uid(), mode: 'frame', title: 'Frame only' })}><Glasses aria-hidden="true" />Frame only</button>
-                <button type="button" className="btn product-add" onClick={() => setEditor({ key: uid(), mode: 'lens', title: 'Lens only' })}><Sparkles aria-hidden="true" />Lens only</button>
+                <button type="button" className="btn product-add" onClick={() => openEditor({ mode: 'frame', title: 'Frame only' })}><Glasses aria-hidden="true" />Frame only</button>
+                <button type="button" className="btn product-add" onClick={() => openEditor({ mode: 'lens', title: 'Lens only' })}><Sparkles aria-hidden="true" />Lens only</button>
               </div>
               {sum.total > 0 && <p className="item-cards-total"><span>Items total</span><b>{money(sum.total, cur)}</b></p>}
             </div>
@@ -390,7 +458,7 @@ export default function OrderForm() {
           <div className="form-actions page-actions">
             {step === 0
               ? existing
-                ? <button type="button" className="btn" onClick={goBack}>Cancel</button>
+                ? <button type="button" className="btn" onClick={leave}>Cancel</button>
                 : <button type="button" className="btn" onClick={keepDraft}><FilePen aria-hidden="true" />Save draft</button>
               : <button type="button" className="btn" onClick={() => goTo(step - 1)}><ArrowLeft aria-hidden="true" />Back</button>}
             {STEPS[step].key === 'review'

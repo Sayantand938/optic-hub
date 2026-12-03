@@ -88,7 +88,8 @@ export default function App() {
       </aside>
       <main>
         {saveError && <p className="notice warn"><TriangleAlert aria-hidden="true" />Changes could not be saved in this browser. Export a backup from Settings.</p>}
-        <div className="page" key={location.pathname + location.search}>
+        {/* The order wizard keeps its step in the address; changing step must not restart the page. */}
+        <div className="page" key={location.pathname + (/^\/orders\/(new|[^/]+\/edit)$/.test(location.pathname) ? '' : location.search)}>
           <Routes location={location}>
             <Route path="/" element={<Home />} />
             <Route path="/dashboard" element={<Dashboard />} />
