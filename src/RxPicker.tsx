@@ -5,7 +5,7 @@ import { formatPower } from './utils'
 
 export type RxKind = 'sph' | 'cyl' | 'add' | 'axis' | 'va' | 'nearVa'
 
-const ITEM = 48 // px height of one wheel row; the wheel shows five
+const ITEM = 40 // px height of one wheel row (short, so a swipe moves through more values); the wheel shows five
 const DISTANCE_VA = ['6/5', '6/6', '6/9', '6/12', '6/18', '6/24', '6/36', '6/60', '<6/60', 'CF', 'HM', 'PL', 'NPL']
 const NEAR_VA = ['N5', 'N6', 'N8', 'N10', 'N12', 'N18', 'N24', 'N36', 'N48']
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => String(from + i))

@@ -588,14 +588,14 @@ html:has(dialog.picker[open]) { overflow:hidden; }
 .wheels { display:flex; justify-content:center; gap:10px; }
 .wheel { position:relative; width:96px; }
 .wheel.wide { width:180px; }
-.wheel::before { content:''; position:absolute; left:0; right:0; top:calc(2 * 48px); height:48px; border-radius:14px;
+.wheel::before { content:''; position:absolute; left:0; right:0; top:calc(2 * 40px); height:40px; border-radius:14px;
   background:var(--surface-2, var(--bg)); border:1px solid var(--line-strong); pointer-events:none; }
-.wheel-list { position:relative; height:calc(5 * 48px); overflow-y:auto; scroll-snap-type:y mandatory; padding:calc(2 * 48px) 0;
+.wheel-list { position:relative; height:calc(5 * 40px); overflow-y:auto; scroll-snap-type:y mandatory; padding:calc(2 * 40px) 0;
   scrollbar-width:none; overscroll-behavior:contain; border-radius:14px;
   mask-image:linear-gradient(transparent, #000 35%, #000 65%, transparent); -webkit-mask-image:linear-gradient(transparent, #000 35%, #000 65%, transparent); }
 .wheel-list::-webkit-scrollbar { display:none; }
 .wheel-list:focus-visible { outline:2px solid var(--brand); outline-offset:2px; }
-.wheel-item { height:48px; display:grid; place-items:center; scroll-snap-align:center; font-variant-numeric:tabular-nums; font-size:20px;
+.wheel-item { height:40px; display:grid; place-items:center; scroll-snap-align:center; font-variant-numeric:tabular-nums; font-size:20px;
   color:var(--faint); cursor:pointer; user-select:none; transition:color .12s; }
 .wheel-item.on { color:var(--ink); font-weight:650; font-size:22px; }
 .picker-value { display:block; text-align:center; font-variant-numeric:tabular-nums; font-size:38px; font-weight:650; letter-spacing:-.02em; margin:6px 0 10px; }

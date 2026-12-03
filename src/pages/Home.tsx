@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import {
-  BadgeIndianRupee, BookOpenText, ChevronRight, ClipboardPlus, Contact, LayoutDashboard, MapPin, Phone, ReceiptText,
+  BadgeIndianRupee, BookOpenText, ChevronRight, Contact, LayoutDashboard, MapPin, Phone, ReceiptText,
   Settings as Cog, Sparkles, Stethoscope, TriangleAlert, UserRound, UserRoundPlus, Users, type LucideIcon,
 } from 'lucide-react'
 import { useStore } from '../store'
@@ -37,9 +37,6 @@ export default function Home() {
     {
       title: 'Orders',
       tiles: [
-        data.drafts.length
-          ? { to: '/orders', label: 'New order', note: `${data.drafts.length} ${data.drafts.length === 1 ? 'draft' : 'drafts'} to finish`, icon: ClipboardPlus }
-          : { to: '/orders/new', label: 'New order', note: 'Start a bill', icon: ClipboardPlus },
         { to: '/orders', label: 'Orders', note: `${open.length} open, ${ready} ready`, icon: ReceiptText },
         { to: '/order-book', label: 'Order book', note: `${placedToday} placed today`, icon: BookOpenText },
       ],
