@@ -45,8 +45,25 @@ const withoutTax = ({ taxRate: _, deliveryDays: __, ...s }: any) => s
 // Orders used to carry a planned delivery date; now only delivered orders have a date, the day they were handed over.
 const deliveredOn = (o: any) => o.status !== 'Delivered' ? '' : str(o.deliveredOn) || (o.dueDate ? (o.dueDate > isoDate() ? isoDate() : o.dueDate) : '')
 // Orders used to keep one "amount paid"; it becomes a single payment on the order date.
+// Orders from before frame and lens pickers have free-text lines; sort them into frames and lenses where the
+// words make it clear, pair a lone frame and lens into an eyewear, and drop blank lines.
+function sortItems(items: any[], id: string) {
+  const out = (Array.isArray(items) ? items : []).filter((i) => i && (str(i.description).trim() || Number(i.price)))
+    .map((i: any, n: number) => {
+      if (i.kind) return i
+      const d = str(i.description).toLowerCase()
+      const kind = /frame|sunglass|spectacle|goggle/.test(d) ? 'frame' : /lens/.test(d) && !/clean|solution|case|cloth|kit/.test(d) ? 'lens' : undefined
+      return kind ? { ...i, kind, id: i.id ?? `${id}-i${n}` } : i
+    })
+  const loose = (k: string) => out.filter((i: any) => i.kind === k && !i.set)
+  if (!out.some((i: any) => i.set) && loose('frame').length === 1 && loose('lens').length === 1) {
+    for (const i of [loose('frame')[0], loose('lens')[0]]) i.set = `${id}-set`
+  }
+  return out
+}
 const withoutDue = ({ dueDate: _, advance, ...o }: any) => ({
   ...o,
+  items: sortItems(o.items, str(o.id)),
   payments: Array.isArray(o.payments)
     ? o.payments.map((p: any, i: number) => ({ id: str(p.id) || `${o.id}-p${i}`, date: str(p.date) || str(o.date), amount: Number(p.amount) || 0, note: str(p.note) }))
     : Number(advance) > 0 ? [{ id: `${o.id}-p0`, date: str(o.date), amount: Number(advance), note: '' }] : [],

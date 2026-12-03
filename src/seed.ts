@@ -29,8 +29,8 @@ const LENSES: [string, number][] = [
   ['Anti-glare single vision lenses', 1200], ['Progressive lenses', 4500], ['Blue-cut high-index lenses', 2800],
   ['Photochromic lenses', 2600], ['Single vision lenses', 900],
 ]
-const EXTRAS: [string, number][] = [
-  ['Monthly contact lenses (6 pack)', 1800], ['Lens cleaning kit', 250], ['Hard case', 300], ['Polarised sunglasses', 3200],
+const EXTRAS: [string, number, 'frame' | 'lens'][] = [
+  ['Monthly contact lenses (6 pack)', 1800, 'lens'], ['Polarised sunglasses', 3200, 'frame'],
 ]
 
 /** Sample data, dated relative to today so the dashboard is never empty. */
@@ -83,10 +83,11 @@ export function seed(): Data {
   const orders: Order[] = offsets.map((offset, n) => {
     const customer = pick(customers)
     const items: OrderItem[] = []
-    if (rand() < 0.85) items.push({ description: pick(FRAMES)[0], qty: 1, price: 0 })
-    items.push({ description: pick(LENSES)[0], qty: 1, price: 0 })
-    if (rand() < 0.35) items.push({ description: pick(EXTRAS)[0], qty: 1, price: 0 })
-    for (const it of items) it.price = [...FRAMES, ...LENSES, ...EXTRAS].find(([d]) => d === it.description)![1]
+    // Usually an eyewear (a frame with its lens), sometimes lenses alone, now and then sunglasses or contact lenses too.
+    const set = rand() < 0.85 ? `s${n}` : undefined
+    if (set) { const [d, p] = pick(FRAMES); items.push({ id: `i${n}f`, set, kind: 'frame', description: d, qty: 1, price: p, mrp: p }) }
+    { const [d, p] = pick(LENSES); items.push({ id: `i${n}l`, set, kind: 'lens', description: d, qty: 1, price: p, mrp: p }) }
+    if (rand() < 0.3) { const [d, p, kind] = pick(EXTRAS); items.push({ id: `i${n}x`, kind, description: d, qty: 1, price: p, mrp: p }) }
 
     const status = statusFor(offset)
     const draft = {

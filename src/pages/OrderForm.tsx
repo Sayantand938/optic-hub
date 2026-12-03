@@ -67,7 +67,6 @@ export default function OrderForm() {
 
   if (!o) return <><SubPageHeader title={draftId ? 'Draft not found' : 'Order not found'} {...back} /><NotFound what={draftId ? 'draft' : 'order'} {...back} /></>
   const set = (patch: Partial<Order>) => setO((x) => x && { ...x, ...patch })
-  const setItem = (i: number, patch: Partial<OrderItem>) => set({ items: o.items.map((it, n) => (n === i ? { ...it, ...patch } : it)) })
   const sum = totals(o)
   const over = Math.max(0, Math.round((sum.paid - sum.total) * 100) / 100)
   const setPayment = (n: number, patch: Partial<Payment>) => set({ payments: o.payments.map((p, k) => (k === n ? { ...p, ...patch } : p)) })
@@ -144,7 +143,7 @@ export default function OrderForm() {
   function save(e: FormEvent) {
     e.preventDefault()
     if (!o) return
-    if (o.items.length === 0) return alert('Add an eyewear, a frame, a lens or another item before saving the order.')
+    if (o.items.length === 0) return alert('Add an eyewear, a frame or a lens before saving the order.')
     // An eyewear is always a frame with its lens.
     const half = eyewear.find((g) => !g.frame || !g.lens)
     if (half) return alert(`Eyewear ${half.no} has no ${half.frame ? 'lens' : 'frame'} yet. Add it, or remove the eyewear.`)
@@ -243,29 +242,21 @@ export default function OrderForm() {
                 onSave: (it) => updateAt(g.i, it), onRemove: () => removeAt(g.i) }))}
             {pendingSet && eyewearBox(pendingSet, eyewear.length + 1, {})}
             {adding && !adding.set && picker(adding.kind, { key: 'new-' + adding.kind, onSave: addProduct, onRemove: cancelAdding, onCancel: cancelAdding })}
-            {!adding && (
+            {adding && <p className="form-hint">Confirm or cancel the {adding.kind} above to add more.</p>}
               <div className="product-add-row">
-                <button type="button" className="btn product-add eyewear-add" onClick={startEyewear}><Glasses aria-hidden="true" />Add eyewear <span className="muted">(frame and lens)</span></button>
-                <button type="button" className="btn product-add" onClick={() => setAdding({ kind: 'frame' })}><Glasses aria-hidden="true" />Frame only</button>
-                <button type="button" className="btn product-add" onClick={() => setAdding({ kind: 'lens' })}><Sparkles aria-hidden="true" />Lens only</button>
+                <button type="button" className="btn product-add eyewear-add" disabled={!!adding} onClick={startEyewear}><Glasses aria-hidden="true" />Add eyewear <span className="muted">(frame and lens)</span></button>
+                <button type="button" className="btn product-add" disabled={!!adding} onClick={() => setAdding({ kind: 'frame' })}><Glasses aria-hidden="true" />Frame only</button>
+                <button type="button" className="btn product-add" disabled={!!adding} onClick={() => setAdding({ kind: 'lens' })}><Sparkles aria-hidden="true" />Lens only</button>
               </div>
-            )}
           </div>
-          <h3 className="wide other-items-title">Other items <span className="muted">(cases, solutions, accessories)</span></h3>
           {others.length > 0 && (
-            <div className="items wide">
-              <b>Item</b><b>Qty</b><b>Unit price</b><span />
-              {others.map(({ item: it, i }, n) => [
-                <input key={'d' + i} required aria-label={`Other item ${n + 1} description`} value={it.description} onChange={(e) => setItem(i, { description: e.target.value })} />,
-                <input key={'q' + i} required type="number" min="1" step="1" aria-label={`Other item ${n + 1} quantity`} value={it.qty || ''} onChange={(e) => setItem(i, { qty: Number(e.target.value) })} />,
-                <input key={'p' + i} type="number" min="0" step="0.01" aria-label={`Other item ${n + 1} unit price`} value={it.price || ''} onChange={(e) => setItem(i, { price: Number(e.target.value) })} />,
-                <IconButton key={'x' + i} icon={X} label={`Remove other item ${n + 1}`} onClick={() => set({ items: o.items.filter((_, k) => k !== i) })} />,
-              ])}
-            </div>
+            <ul className="legacy-items wide" aria-label="Earlier items">
+              {others.map(({ item: it, i }) => (
+                <li key={'x' + i}><span>{it.description || 'Item'}{it.qty > 1 && ` × ${it.qty}`}</span><b>{money(it.qty * it.price, cur)}</b>
+                  <IconButton icon={X} label={`Remove ${it.description || 'item'}`} onClick={() => removeAt(i)} /></li>
+              ))}
+            </ul>
           )}
-          <div className="wide">
-            <button type="button" className="btn" onClick={() => set({ items: [...o.items, { description: '', qty: 1, price: 0 }] })}><Plus aria-hidden="true" />Add other item</button>
-          </div>
         </FormSection>
 
         <FormSection title="Payment" icon={MoneyIcon}>

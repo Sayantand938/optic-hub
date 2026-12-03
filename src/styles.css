@@ -1087,3 +1087,16 @@ a.tl-body:focus-visible { outline:2px solid var(--brand); }
 .payments { contain:inline-size; }
 .payment-list label { grid-template-columns:minmax(0,1fr); }
 .payments > .btn { max-width:100%; white-space:normal; flex-wrap:wrap; height:auto; min-height:44px; text-align:left; }
+
+/* Picker buttons: Clear on the left; Cancel and Confirm together on the right. On phones Confirm gets its own full-width row. */
+.product-buttons { display:flex; align-items:center; gap:8px; }
+.product-buttons > .btn:first-child { margin-right:auto; }
+@media (max-width:560px) {
+  .product-buttons { display:grid; grid-template-columns:1fr 1fr; }
+  .product-buttons > .btn, .product-buttons > .btn:first-child { justify-content:center; height:48px; margin:0; }
+  .product-buttons > .btn.primary { grid-column:1 / -1; }
+}
+.legacy-items { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+.legacy-items li { display:flex; align-items:center; gap:10px; padding:8px 8px 8px 12px; border:1px solid var(--line); border-radius:12px; background:var(--surface-2); }
+.legacy-items li span { flex:1; min-width:0; }
+.legacy-items li b { font-family:var(--mono); letter-spacing:-.02em; }
