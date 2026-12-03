@@ -35,13 +35,16 @@ const eye = (e: any) => ({ ...emptyEye(), ...lens(e), add: str(e?.add), nearVa: 
 /** Prescriptions saved before VA, near VA, contact lens rows and monocular PD existed get those fields empty. */
 function prescription(p: any): Prescription {
   if (!p) return emptyPrescription()
-  return { right: eye(p.right), left: eye(p.left), pd: str(p.pd), pdRight: str(p.pdRight), pdLeft: str(p.pdLeft) }
+  return { right: eye(p.right), left: eye(p.left), pd: str(p.pd), pdRight: str(p.pdRight), pdLeft: str(p.pdLeft), medicine: str(p.medicine) }
 }
 
 /** Brings saved or imported data up to the current record shape. */
 export function normalize(d: Data): Data {
   return {
     ...d,
+    // Shops saved before branch, alternative phone and owner existed get them empty.
+    settings: { ...d.settings, branch: str(d.settings.branch), altPhone: str(d.settings.altPhone), owner: str(d.settings.owner),
+      email: str(d.settings.email), gstin: str(d.settings.gstin), address: str(d.settings.address), phone: str(d.settings.phone) },
     customers: d.customers.map((c: any): Customer => ({
       id: c.id, createdAt: c.createdAt ?? '', prescription: prescription(c.prescription), notes: c.notes ?? '', ...person(c),
     })),

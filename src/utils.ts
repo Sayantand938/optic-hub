@@ -29,7 +29,7 @@ export function totals(o: Pick<Order, 'items' | 'discount' | 'taxRate' | 'advanc
 
 export const emptyLens = (): Lens => ({ sph: '', cyl: '', axis: '', va: '' })
 export const emptyEye = (): Eye => ({ ...emptyLens(), add: '', nearVa: '', cl: emptyLens() })
-export const emptyPrescription = (): Prescription => ({ right: emptyEye(), left: emptyEye(), pd: '', pdRight: '', pdLeft: '' })
+export const emptyPrescription = (): Prescription => ({ right: emptyEye(), left: emptyEye(), pd: '', pdRight: '', pdLeft: '', medicine: '' })
 
 const num = (v: string) => (v.trim() === '' || isNaN(Number(v)) ? null : Number(v))
 

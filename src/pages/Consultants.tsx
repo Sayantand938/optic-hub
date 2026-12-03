@@ -1,41 +1,31 @@
-import { useState, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { IndianRupee, Mail, MapPin, Pencil, Phone, PhoneForwarded, ReceiptText, Save, Stethoscope, Trash2, UserPlus, Wallet } from 'lucide-react'
-import { upsert, useStore } from '../store'
-import { Avatar, Choice, Empty, Field, KebabMenu, Modal, PageHeader, PersonFields, profileLine, Search } from '../components'
-import { emptyPerson, fullName, money, totals, uid } from '../utils'
-import { ROLES, type Consultant } from '../types'
-
-const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-const blank = (): Consultant => ({ id: uid(), ...emptyPerson(), salutation: 'Dr.', role: 'Optometrist', fee: 0, days: [], active: true })
+import { useState } from 'react'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { IndianRupee, Mail, MapPin, Pencil, Phone, PhoneForwarded, ReceiptText, Stethoscope, Trash2, UserPlus, Wallet } from 'lucide-react'
+import { useStore } from '../store'
+import { Avatar, Empty, KebabMenu, PageHeader, profileLine, Search } from '../components'
+import { fullName, money, totals } from '../utils'
+import { DAYS, type Consultant } from '../types'
 
 export default function Consultants() {
   const { data, setData } = useStore()
-  const [params, setParams] = useSearchParams()
-  const [editing, setEditingState] = useState<Consultant | null>(() => (params.get('new') ? blank() : null))
-  const setEditing = (v: Consultant | null) => { setEditingState(v); if (!v && params.has('new')) setParams({}, { replace: true }) }
+  const [params] = useSearchParams()
+  const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const q = query.trim().toLowerCase()
   const rows = data.consultants.filter((c) => [fullName(c), c.role, c.phone, c.altPhone, c.email, c.city].some((v) => v.toLowerCase().includes(q)))
-  const set = (patch: Partial<Consultant>) => setEditingState((e) => e && { ...e, ...patch })
-
-  function save(e: FormEvent) {
-    e.preventDefault()
-    if (!editing || !editing.name.trim()) return
-    setData((d) => ({ ...d, consultants: upsert(d.consultants, { ...editing, name: editing.name.trim(), email: editing.email.trim(), city: editing.city.trim() }) }))
-    setEditing(null)
-  }
 
   function remove(c: Consultant) {
     if (data.orders.some((o) => o.consultantId === c.id)) return alert(`${fullName(c)} is linked to orders. Mark them inactive instead.`)
     if (confirm(`Delete ${fullName(c)}?`)) setData((d) => ({ ...d, consultants: d.consultants.filter((x) => x.id !== c.id) }))
   }
 
+  if (params.get('new')) return <Navigate to="/consultants/new" replace />
+
   return (
     <>
       <PageHeader title="Consultants" icon={Stethoscope}
         subtitle={`In today: ${data.consultants.filter((c) => c.active && c.days.includes(new Date().toLocaleDateString('en-US', { weekday: 'short' }))).map(fullName).join(', ') || 'nobody scheduled'}`}>
-        <button className="btn primary" onClick={() => setEditing(blank())}><UserPlus aria-hidden="true" />Add consultant</button>
+        <Link className="btn primary" to="/consultants/new"><UserPlus aria-hidden="true" />Add consultant</Link>
       </PageHeader>
       <div className="toolbar">
         <Search placeholder="Search by name, role, phone or city" value={query} onChange={setQuery} />
@@ -54,7 +44,7 @@ export default function Consultants() {
               <div><h2>{fullName(c)}</h2><small><span className="role">{c.role}</span>{profileLine(c) && <>{profileLine(c)}</>}</small></div>
               <span className={c.active ? 'tag on' : 'tag'}>{c.active ? 'Active' : 'Inactive'}</span>
               <KebabMenu label={`Actions for ${fullName(c)}`} items={[
-                { label: 'Edit', icon: Pencil, onSelect: () => setEditing(c) },
+                { label: 'Edit', icon: Pencil, onSelect: () => navigate(`/consultants/${c.id}/edit`) },
                 { label: 'Delete', icon: Trash2, danger: true, onSelect: () => remove(c) },
               ]} />
             </div>
@@ -73,29 +63,6 @@ export default function Consultants() {
           )
         })}
       </div>
-      {editing && (
-        <Modal title={data.consultants.some((c) => c.id === editing.id) ? 'Edit consultant' : 'New consultant'} onClose={() => setEditing(null)}>
-          <form className="form" onSubmit={save}>
-            <PersonFields idPrefix="consultant" value={editing} onChange={set} />
-            <Choice label="Role *" name="consultant-role" required wide value={editing.role} options={ROLES} onChange={(role) => set({ role })} />
-            <Field label="Consultation fee"><input type="number" min="0" value={editing.fee || ''} onChange={(e) => set({ fee: Number(e.target.value) })} /></Field>
-            <fieldset className="wide checks">
-              <legend>Available days</legend>
-              {DAYS.map((d) => (
-                <label key={d}>
-                  <input type="checkbox" checked={editing.days.includes(d)}
-                    onChange={(e) => set({ days: DAYS.filter((x) => (x === d ? e.target.checked : editing.days.includes(x))) })} /> {d}
-                </label>
-              ))}
-            </fieldset>
-            <label className="wide"><input type="checkbox" checked={editing.active} onChange={(e) => set({ active: e.target.checked })} /> Active</label>
-            <div className="form-actions">
-              <button type="button" className="btn" onClick={() => setEditing(null)}>Cancel</button>
-              <button className="btn primary"><Save aria-hidden="true" />Save consultant</button>
-            </div>
-          </form>
-        </Modal>
-      )}
     </>
   )
 }

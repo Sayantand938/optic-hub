@@ -1,50 +1,42 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { LayoutDashboard, Moon, ReceiptText, Settings as Cog, Stethoscope, Sun, TriangleAlert, Users } from 'lucide-react'
 import { useStore } from './store'
+import { useTheme } from './theme'
 import { isoDate } from './utils'
 import Dashboard from './pages/Dashboard'
 import Customers from './pages/Customers'
 import Orders from './pages/Orders'
 import Consultants from './pages/Consultants'
 import Settings from './pages/Settings'
+import CustomerForm from './pages/CustomerForm'
+import ConsultantForm from './pages/ConsultantForm'
+import OrderForm from './pages/OrderForm'
+import Invoice from './pages/Invoice'
 
 const links = [
   ['/', 'Dashboard', LayoutDashboard], ['/orders', 'Orders', ReceiptText], ['/customers', 'Customers', Users],
   ['/consultants', 'Consultants', Stethoscope], ['/settings', 'Settings', Cog],
 ] as const
 
-type Theme = 'light' | 'dark'
-const THEME_KEY = 'optical-shop-theme'
-
-function useTheme() {
-  const [theme, setTheme] = useState<Theme>(() =>
-    (localStorage.getItem(THEME_KEY) as Theme | null) ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
-    localStorage.setItem(THEME_KEY, theme)
-  }, [theme])
-  return [theme, () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))] as const
-}
-
 /** Spectacles mark: the frame draws itself in, the lenses catch a glint. */
 function Logo() {
   return (
     <svg className="logo" viewBox="0 0 48 48" aria-hidden="true">
       <rect width="48" height="48" rx="13" fill="var(--brand)" />
-      <g fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round">
+      <g fill="none" stroke="var(--on-brand)" strokeWidth="2.6" strokeLinecap="round">
         <circle className="logo-lens" cx="15.5" cy="26" r="7" pathLength={1} />
         <circle className="logo-lens" cx="32.5" cy="26" r="7" pathLength={1} style={{ animationDelay: '.15s' }} />
         <path className="logo-lens" d="M22.5 25c1-1.3 2-1.3 3 0M8.5 25 6 18m33.5 7L42 18" pathLength={1} style={{ animationDelay: '.3s' }} />
       </g>
-      <path className="logo-glint" d="M12 23.5a4 4 0 0 1 3-2.5M29 23.5a4 4 0 0 1 3-2.5" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />
+      <path className="logo-glint" d="M12 23.5a4 4 0 0 1 3-2.5M29 23.5a4 4 0 0 1 3-2.5" fill="none" stroke="var(--on-brand)" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   )
 }
 
 export default function App() {
   const { data, saveError } = useStore()
-  const [theme, toggleTheme] = useTheme()
+  const { mode: theme, toggleMode: toggleTheme } = useTheme()
   const location = useLocation()
   const today = isoDate()
   const overdue = data.orders.filter((o) => (o.status === 'Pending' || o.status === 'In Lab') && o.dueDate < today).length
@@ -64,7 +56,7 @@ export default function App() {
       <aside className="sidebar">
         <div className="brand">
           <Logo />
-          <div><b>{data.settings.shopName}</b><small>Optical shop manager</small></div>
+          <div><b>{data.settings.shopName}</b><small>{data.settings.branch || 'Optical shop manager'}</small></div>
           {themeButton}
         </div>
         <nav aria-label="Main">
@@ -87,12 +79,19 @@ export default function App() {
       </aside>
       <main>
         {saveError && <p className="notice warn"><TriangleAlert aria-hidden="true" />Changes could not be saved in this browser. Export a backup from Settings.</p>}
-        <div className="page" key={location.pathname}>
+        <div className="page" key={location.pathname + location.search}>
           <Routes location={location}>
             <Route path="/" element={<Dashboard />} />
             <Route path="/customers" element={<Customers />} />
+            <Route path="/customers/new" element={<CustomerForm />} />
+            <Route path="/customers/:id/edit" element={<CustomerForm />} />
             <Route path="/orders" element={<Orders />} />
+            <Route path="/orders/new" element={<OrderForm />} />
+            <Route path="/orders/:id/edit" element={<OrderForm />} />
+            <Route path="/orders/:id/invoice" element={<Invoice />} />
             <Route path="/consultants" element={<Consultants />} />
+            <Route path="/consultants/new" element={<ConsultantForm />} />
+            <Route path="/consultants/:id/edit" element={<ConsultantForm />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

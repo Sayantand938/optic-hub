@@ -105,7 +105,7 @@ export default function Dashboard() {
     <>
       <PageHeader title={greeting()} icon={LayoutDashboard}
         subtitle={new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}>
-        <Link className="btn primary" to="/orders?new=1"><Plus aria-hidden="true" />New order</Link>
+        <Link className="btn primary" to="/orders/new"><Plus aria-hidden="true" />New order</Link>
       </PageHeader>
 
       <section className="kpis" aria-label="Key figures">

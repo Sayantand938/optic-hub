@@ -7,13 +7,14 @@ export interface Lens { sph: string; cyl: string; axis: string; va: string }
  */
 export interface Eye extends Lens { add: string; nearVa: string; cl: Lens }
 
-/** pd is the total; pdRight and pdLeft are the optional monocular values. All in mm. */
-export interface Prescription { right: Eye; left: Eye; pd: string; pdRight: string; pdLeft: string }
+/** pd is the total; pdRight and pdLeft are the optional monocular values, all in mm. medicine is free text. */
+export interface Prescription { right: Eye; left: Eye; pd: string; pdRight: string; pdLeft: string; medicine: string }
 
 export const SALUTATIONS = ['Mr.', 'Mrs.', 'Ms.', 'Miss', 'Dr.', 'Master'] as const
 export const GENDERS = ['Male', 'Female', 'Other'] as const
 export const AGE_GROUPS = ['Under 13', '13–17', '18–30', '31–45', '46–60', 'Over 60'] as const
 export const ROLES = ['Optometrist', 'Ophthalmologist'] as const
+export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
 export type Salutation = (typeof SALUTATIONS)[number]
 export type Gender = (typeof GENDERS)[number]
 export type AgeGroup = (typeof AGE_GROUPS)[number]
@@ -46,7 +47,7 @@ export interface Order {
 }
 
 export interface Settings {
-  shopName: string; phone: string; email: string; address: string; gstin: string
+  shopName: string; branch: string; address: string; phone: string; altPhone: string; email: string; gstin: string; owner: string
   currency: string; taxRate: number; deliveryDays: number
 }
 

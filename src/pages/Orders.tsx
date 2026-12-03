@@ -1,26 +1,17 @@
-import { useState, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { Glasses, Pencil, Phone, Plus, Printer, ReceiptText, Save, ShoppingBag, Trash2, X } from 'lucide-react'
-import { upsert, useStore } from '../store'
-import { Avatar, Chips, Empty, Field, IconButton, KebabMenu, Modal, PageHeader, RxFields, Search, STATUS_ICONS, statusClass } from '../components'
-import { emptyPrescription, formatDate, fullName, isoDate, money, totals, uid } from '../utils'
-import { ORDER_STATUSES, type Data, type Order, type OrderItem, type OrderStatus } from '../types'
-import Invoice from './Invoice'
-
-const blank = (data: Data): Order => ({
-  id: uid(), number: Math.max(1000, ...data.orders.map((o) => o.number)) + 1,
-  customerId: '', consultantId: '', date: isoDate(), dueDate: isoDate(data.settings.deliveryDays),
-  items: [{ description: '', qty: 1, price: 0 }], discount: 0, taxRate: data.settings.taxRate,
-  advance: 0, status: 'Pending', prescription: emptyPrescription(), notes: '',
-})
+import { useState } from 'react'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { Glasses, Pencil, Phone, Plus, Printer, ReceiptText, Trash2 } from 'lucide-react'
+import { useStore } from '../store'
+import { Avatar, Chips, Empty, KebabMenu, PageHeader, Search, STATUS_ICONS, statusClass } from '../components'
+import { formatDate, fullName, isoDate, money, totals } from '../utils'
+import { ORDER_STATUSES, type Order, type OrderStatus } from '../types'
 
 const PAGE = 24
 
 export default function Orders() {
   const { data, setData } = useStore()
-  const [params, setParams] = useSearchParams()
-  const [editing, setEditing] = useState<Order | null>(() => (params.get('new') ? blank(data) : null))
-  const [invoice, setInvoice] = useState<Order | null>(null)
+  const [params] = useSearchParams()
+  const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<OrderStatus | ''>('')
   const [limit, setLimit] = useState(PAGE)
@@ -34,29 +25,17 @@ export default function Orders() {
     .filter((o) => `#${o.number} ${customer(o.customerId)?.name} ${customer(o.customerId)?.phone} ${customer(o.customerId)?.altPhone}`.toLowerCase().includes(q))
     .sort((a, b) => b.number - a.number)
 
-  const close = () => { setEditing(null); if (params.has('new')) setParams({}, { replace: true }) }
-  const set = (patch: Partial<Order>) => setEditing((e) => e && { ...e, ...patch })
-  const setItem = (i: number, patch: Partial<OrderItem>) =>
-    set({ items: editing!.items.map((it, n) => (n === i ? { ...it, ...patch } : it)) })
-
-  function save(e: FormEvent) {
-    e.preventDefault()
-    if (!editing) return
-    setData((d) => ({ ...d, orders: upsert(d.orders, editing) }))
-    close()
-  }
-
   function remove(o: Order) {
     if (confirm(`Delete order #${o.number}?`)) setData((d) => ({ ...d, orders: d.orders.filter((x) => x.id !== o.id) }))
   }
 
-  const sum = editing && totals(editing)
+  if (params.get('new')) return <Navigate to="/orders/new" replace />
 
   return (
     <>
       <PageHeader title="Orders" icon={ReceiptText}
         subtitle={`${money(data.orders.reduce((s, o) => s + totals(o).balance, 0), cur)} still to collect across ${data.orders.length} orders`}>
-        <button className="btn primary" onClick={() => setEditing(blank(data))}><Plus aria-hidden="true" />New order</button>
+        <Link className="btn primary" to="/orders/new"><Plus aria-hidden="true" />New order</Link>
       </PageHeader>
       <div className="toolbar">
         <Search placeholder="Search by order number, customer name or phone" value={query} onChange={(v) => { setQuery(v); setLimit(PAGE) }} />
@@ -78,8 +57,8 @@ export default function Orders() {
                   <div className="record-title"><b className="order-no">#{o.number}</b><small>Ordered {formatDate(o.date)}</small></div>
                   <span className="badge"><Icon aria-hidden="true" />{o.status}</span>
                   <KebabMenu label={`Actions for order ${o.number}`} items={[
-                    { label: 'Print invoice', icon: Printer, onSelect: () => setInvoice(o) },
-                    { label: 'Edit', icon: Pencil, onSelect: () => setEditing(o) },
+                    { label: 'Invoice', icon: Printer, onSelect: () => navigate(`/orders/${o.id}/invoice`) },
+                    { label: 'Edit', icon: Pencil, onSelect: () => navigate(`/orders/${o.id}/edit`) },
                     { label: 'Delete', icon: Trash2, danger: true, onSelect: () => remove(o) },
                   ]} />
                 </header>
@@ -104,63 +83,6 @@ export default function Orders() {
         </button>
       )}
 
-      {editing && sum && (
-        <Modal title={`Order #${editing.number}`} onClose={close}>
-          <form className="form" onSubmit={save}>
-            {data.customers.length === 0 && <p className="notice wide">Add a customer first, on the Customers page.</p>}
-            <Field label="Customer *">
-              <select required value={editing.customerId} onChange={(e) =>
-                set({ customerId: e.target.value, prescription: structuredClone(customer(e.target.value)?.prescription ?? emptyPrescription()) })}>
-                <option value="">Select customer</option>
-                {data.customers.map((c) => <option key={c.id} value={c.id}>{fullName(c)}, {c.phone}</option>)}
-              </select>
-            </Field>
-            <Field label="Consultant">
-              <select value={editing.consultantId} onChange={(e) => set({ consultantId: e.target.value })}>
-                <option value="">None</option>
-                {data.consultants.filter((c) => c.active || c.id === editing.consultantId).map((c) => <option key={c.id} value={c.id}>{fullName(c)} ({c.role})</option>)}
-              </select>
-            </Field>
-            <Field label="Order date"><input type="date" required value={editing.date} onChange={(e) => set({ date: e.target.value })} /></Field>
-            <Field label="Delivery date"><input type="date" required min={editing.date} value={editing.dueDate} onChange={(e) => set({ dueDate: e.target.value })} /></Field>
-            <RxFields value={editing.prescription} onChange={(prescription) => set({ prescription })} />
-            <fieldset className="wide">
-              <legend><ShoppingBag aria-hidden="true" />Items</legend>
-              <div className="items">
-                <b>Frame / lens / accessory</b><b>Qty</b><b>Unit price</b><span />
-                {editing.items.map((it, i) => [
-                  <input key={'d' + i} required aria-label="Item description" value={it.description} onChange={(e) => setItem(i, { description: e.target.value })} />,
-                  <input key={'q' + i} required type="number" min="1" step="1" aria-label="Quantity" value={it.qty || ''} onChange={(e) => setItem(i, { qty: Number(e.target.value) })} />,
-                  <input key={'p' + i} type="number" min="0" step="0.01" aria-label="Unit price" value={it.price || ''} onChange={(e) => setItem(i, { price: Number(e.target.value) })} />,
-                  <IconButton key={'x' + i} icon={X} label="Remove item" disabled={editing.items.length === 1}
-                    onClick={() => set({ items: editing.items.filter((_, n) => n !== i) })} />,
-                ])}
-              </div>
-              <button type="button" className="btn" onClick={() => set({ items: [...editing.items, { description: '', qty: 1, price: 0 }] })}><Plus aria-hidden="true" />Add item</button>
-            </fieldset>
-            <Field label="Discount"><input type="number" min="0" max={sum.subtotal} step="0.01" value={editing.discount || ''} onChange={(e) => set({ discount: Number(e.target.value) })} /></Field>
-            <Field label="Tax %"><input type="number" min="0" max="100" step="0.01" value={editing.taxRate} onChange={(e) => set({ taxRate: Number(e.target.value) })} /></Field>
-            <Field label="Amount paid"><input type="number" min="0" max={sum.total} step="0.01" value={editing.advance || ''} onChange={(e) => set({ advance: Number(e.target.value) })} /></Field>
-            <Field label="Status">
-              <select value={editing.status} onChange={(e) => set({ status: e.target.value as OrderStatus })}>
-                {ORDER_STATUSES.map((s) => <option key={s}>{s}</option>)}
-              </select>
-            </Field>
-            <Field label="Notes" wide><textarea value={editing.notes} onChange={(e) => set({ notes: e.target.value })} /></Field>
-            <div className="summary wide">
-              <span>Subtotal <b>{money(sum.subtotal, cur)}</b></span>
-              <span>Tax <b>{money(sum.tax, cur)}</b></span>
-              <span>Total <b>{money(sum.total, cur)}</b></span>
-              <span>Balance <b>{money(sum.balance, cur)}</b></span>
-            </div>
-            <div className="form-actions">
-              <button type="button" className="btn" onClick={close}>Cancel</button>
-              <button className="btn primary"><Save aria-hidden="true" />Save order</button>
-            </div>
-          </form>
-        </Modal>
-      )}
-      {invoice && <Invoice order={invoice} onClose={() => setInvoice(null)} />}
     </>
   )
 }

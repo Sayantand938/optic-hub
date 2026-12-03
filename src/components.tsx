@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { formatAxis, formatPower, hueOf, initials, nearSph, pdTotal } from './utils'
-import { Ban, CircleCheck, Clock, Eye as Eye_, FlaskConical, EllipsisVertical, Ruler, PackageCheck, Search as SearchIcon, X, type LucideIcon } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { hueOf, initials, nearSph, pdTotal } from './utils'
+import { RxPicker, type RxKind } from './RxPicker'
+import { ArrowLeft, Ban, CircleCheck, SearchX, Clock, Eye as Eye_, FlaskConical, EllipsisVertical, Pill, Ruler, PackageCheck, Search as SearchIcon, X, type LucideIcon } from 'lucide-react'
 import { AGE_GROUPS, GENDERS, SALUTATIONS, type Eye, type OrderStatus, type Person, type Prescription } from './types'
 
 export const STATUS_ICONS: Record<OrderStatus, LucideIcon> = {
@@ -41,30 +43,6 @@ export function Chips<T extends string>({ value, onChange, options, label }: {
         </button>
       ))}
     </div>
-  )
-}
-
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = overflow }
-  }, [onClose])
-  // Portalled to <body> so no page-level stacking context (like the page fade-in) can put the app bars above it.
-  return createPortal(
-    <div className="backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={title}>
-        <span className="grabber" aria-hidden="true" />
-        <div className="modal-head">
-          <h2>{title}</h2>
-          <IconButton icon={X} label="Close" onClick={onClose} />
-        </div>
-        {children}
-      </div>
-    </div>,
-    document.body,
   )
 }
 
@@ -118,18 +96,19 @@ export function AxisDial({ eye }: { eye: Eye }) {
 
 const RX_COLS = ['sph', 'cyl', 'axis', 'va'] as const
 type RxCol = (typeof RX_COLS)[number]
-const tidy: Record<RxCol | 'add', (v: string) => string> = {
-  sph: formatPower, cyl: formatPower, add: formatPower, axis: formatAxis, va: (v) => v.trim().toUpperCase(),
-}
 
-/** One prescription cell. Tidies the value when the field is left, e.g. "-2" becomes "-2.00". */
-function RxInput({ kind, label, value, onChange }: { kind: RxCol | 'add'; label: string; value: string; onChange: (v: string) => void }) {
+/** One prescription cell: shows the value and opens the wheel picker when tapped. */
+function RxInput({ kind, title, value, onChange }: { kind: RxKind; title: string; value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false)
   const power = kind === 'sph' || kind === 'cyl' || kind === 'add'
   return (
-    <input aria-label={label} placeholder="–" autoComplete="off" spellCheck={false}
-      inputMode={kind === 'axis' ? 'numeric' : undefined} maxLength={kind === 'va' ? 8 : 7}
-      className={'rx-cell' + (power ? ' ' + powerClass(value) : '')} value={value}
-      onChange={(e) => onChange(e.target.value)} onBlur={() => onChange(tidy[kind](value))} />
+    <>
+      <button type="button" aria-label={`${title}: ${value || 'not set'}`} aria-haspopup="dialog"
+        className={'rx-cell rx-pick' + (power ? ' ' + powerClass(value) : '') + (value ? '' : ' empty')} onClick={() => setOpen(true)}>
+        {value || '–'}
+      </button>
+      {open && <RxPicker kind={kind} title={title} value={value} onDone={onChange} onClose={() => setOpen(false)} />}
+    </>
   )
 }
 
@@ -145,20 +124,20 @@ function EyeFields({ side, eye, onChange }: { side: 'right' | 'left'; eye: Eye; 
         {RX_COLS.map((c) => <span className="col" key={c}>{c.toUpperCase()}</span>)}
 
         <b title="Distance">D</b>
-        {RX_COLS.map((c) => <RxInput key={c} kind={c} label={`${name} distance ${c}`} value={eye[c]} onChange={(v) => onChange({ ...eye, [c]: v })} />)}
+        {RX_COLS.map((c) => <RxInput key={c} kind={c} title={`${name} · Distance ${c.toUpperCase()}`} value={eye[c]} onChange={(v) => onChange({ ...eye, [c]: v })} />)}
 
         <b title="Near">N</b>
         <output className={'rx-cell derived ' + powerClass(near)} aria-label={`${name} near sph`}>{near || '–'}</output>
         <output className={'rx-cell derived ' + (hasAdd ? powerClass(eye.cyl) : '')} aria-label={`${name} near cyl`}>{hasAdd && eye.cyl ? eye.cyl : '–'}</output>
         <output className="rx-cell derived" aria-label={`${name} near axis`}>{hasAdd && eye.axis ? eye.axis : '–'}</output>
-        <RxInput kind="va" label={`${name} near va`} value={eye.nearVa} onChange={(nearVa) => onChange({ ...eye, nearVa })} />
+        <RxInput kind="nearVa" title={`${name} · Near VA`} value={eye.nearVa} onChange={(nearVa) => onChange({ ...eye, nearVa })} />
 
         <b title="Addition">ADD</b>
-        <RxInput kind="add" label={`${name} add`} value={eye.add} onChange={(add) => onChange({ ...eye, add })} />
+        <RxInput kind="add" title={`${name} · ADD`} value={eye.add} onChange={(add) => onChange({ ...eye, add })} />
         <span className="rx-hint">Near row = distance + ADD</span>
 
         <b title="Contact lens">CL</b>
-        {RX_COLS.map((c) => <RxInput key={c} kind={c} label={`${name} contact lens ${c}`} value={eye.cl[c]} onChange={(v) => onChange({ ...eye, cl: { ...eye.cl, [c]: v } })} />)}
+        {RX_COLS.map((c) => <RxInput key={c} kind={c} title={`${name} · Contact lens ${c.toUpperCase()}`} value={eye.cl[c]} onChange={(v) => onChange({ ...eye, cl: { ...eye.cl, [c]: v } })} />)}
       </div>
     </fieldset>
   )
@@ -187,6 +166,12 @@ export function RxFields({ value, onChange }: { value: Prescription; onChange: (
         </div>
         <p className="rx-hint">Enter the total, or each eye's PD and the total is worked out.</p>
       </fieldset>
+      <fieldset className="medicine-rx">
+        <legend><Pill aria-hidden="true" />Prescribe medicine</legend>
+        <textarea aria-label="Prescribed medicine" rows={3} value={value.medicine}
+          placeholder="Name, strength, dose, how often and for how long"
+          onChange={(e) => onChange({ ...value, medicine: e.target.value })} />
+      </fieldset>
     </div>
   )
 }
@@ -210,7 +195,7 @@ export function Choice<T extends string>({ label, name, value, options, onChange
   )
 }
 
-const PHONE = { type: 'tel', inputMode: 'tel', pattern: '\\+?[0-9 \\-]{7,}', title: 'Use digits, with spaces or dashes if you like, and an optional + at the start' } as const
+export const PHONE = { type: 'tel', inputMode: 'tel', pattern: '\\+?[0-9 \\-]{7,}', title: 'Use digits, with spaces or dashes if you like, and an optional + at the start' } as const
 
 /** Contact details shared by the customer and consultant forms. */
 export function PersonFields({ value, onChange, idPrefix }: { value: Person; onChange: (patch: Partial<Person>) => void; idPrefix: string }) {
@@ -316,9 +301,11 @@ export function KebabMenu({ label, items }: { label: string; items: MenuItem[] }
 export function RxPreview({ rx }: { rx: Prescription }) {
   const eyes = [['R', rx.right], ['L', rx.left]] as const
   const empty = eyes.every(([, e]) => !e.sph && !e.cyl && !e.axis && !e.add)
-  if (empty) return <p className="rx-preview-empty"><Eye_ aria-hidden="true" />No prescription recorded</p>
+  const med = rx.medicine.trim() && <p className="rx-preview-med"><Pill aria-hidden="true" /><span>{rx.medicine}</span></p>
+  if (empty) return <>{<p className="rx-preview-empty"><Eye_ aria-hidden="true" />No prescription recorded</p>}{med}</>
   const pd = pdTotal(rx.pdRight, rx.pdLeft) || rx.pd
   return (
+    <>
     <table className="rx-preview">
       <caption className="sr-only">Prescription</caption>
       <thead><tr><th scope="col"><span className="sr-only">Eye</span></th><th scope="col">SPH</th><th scope="col">CYL</th><th scope="col">AXIS</th><th scope="col">ADD</th></tr></thead>
@@ -335,5 +322,51 @@ export function RxPreview({ rx }: { rx: Prescription }) {
       </tbody>
       {pd && <tfoot><tr><th scope="row">PD</th><td colSpan={4}>{pd} mm</td></tr></tfoot>}
     </table>
+    {med}
+    </>
+  )
+}
+
+/**
+ * Go back to where the person came from inside the app, or to `fallback` when the page was opened directly
+ * (a bookmark, a refresh, a shared link) and there is no in-app history to return to.
+ */
+export function useGoBack(fallback: string) {
+  const navigate = useNavigate()
+  return () => ((window.history.state as { idx?: number } | null)?.idx ? navigate(-1) : navigate(fallback, { replace: true }))
+}
+
+/** Header for a full page that replaces a dialog: back arrow, title, optional actions. */
+export function SubPageHeader({ title, subtitle, back, backLabel, children }: {
+  title: ReactNode; subtitle?: ReactNode; back: string; backLabel: string; children?: ReactNode
+}) {
+  const goBack = useGoBack(back)
+  return (
+    <header className="subpage-head no-print">
+      <button type="button" className="icon-btn back-btn" aria-label={backLabel} title={backLabel} onClick={goBack}><ArrowLeft aria-hidden="true" /></button>
+      <div className="subpage-title"><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>
+      {children && <div className="actions">{children}</div>}
+    </header>
+  )
+}
+
+/** Shown when an edit or invoice address points at a record that does not exist (deleted, or a stale link). */
+export function NotFound({ what, back, backLabel }: { what: string; back: string; backLabel: string }) {
+  return (
+    <div className="empty panel">
+      <SearchX aria-hidden="true" />
+      <p>This {what} doesn't exist. It may have been deleted, or the link is out of date.</p>
+      <Link className="btn" to={back}><ArrowLeft aria-hidden="true" />{backLabel}</Link>
+    </div>
+  )
+}
+
+/** A titled block of a page form. */
+export function FormSection({ title, icon: Icon, children }: { title: string; icon: LucideIcon; children: ReactNode }) {
+  return (
+    <section className="panel form-section">
+      <h2><Icon aria-hidden="true" />{title}</h2>
+      <div className="form">{children}</div>
+    </section>
   )
 }

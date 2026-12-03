@@ -1,11 +1,16 @@
-import { Glasses, Printer } from 'lucide-react'
+import { Link, useParams } from 'react-router-dom'
+import { Glasses, Pencil, Printer } from 'lucide-react'
 import { useStore } from '../store'
-import { AxisDial, Modal, powerClass } from '../components'
+import { AxisDial, NotFound, powerClass, SubPageHeader } from '../components'
 import { formatDate, fullName, money, nearSph, pdTotal, totals } from '../utils'
-import type { Order } from '../types'
 
-export default function Invoice({ order, onClose }: { order: Order; onClose: () => void }) {
-  const { data: { settings, customers, consultants } } = useStore()
+/** /orders/:id/invoice — printable; the app chrome and this page's header are hidden when printing. */
+export default function Invoice() {
+  const { id } = useParams()
+  const { data: { settings, customers, consultants, orders } } = useStore()
+  const order = orders.find((o) => o.id === id)
+  const back = { back: '/orders', backLabel: 'Back to orders' }
+  if (!order) return <><SubPageHeader title="Invoice not found" {...back} /><NotFound what="order" {...back} /></>
   const customer = customers.find((c) => c.id === order.customerId)
   const consultant = consultants.find((c) => c.id === order.consultantId)
   const t = totals(order)
@@ -13,10 +18,19 @@ export default function Invoice({ order, onClose }: { order: Order; onClose: () 
   const rx = order.prescription
 
   return (
-    <Modal title="Invoice" onClose={onClose}>
-      <div className="invoice">
-        <h3><Glasses aria-hidden="true" />{settings.shopName}</h3>
-        <p>{settings.address}<br />{settings.phone}<br />{settings.email}{settings.gstin && <><br />GSTIN: {settings.gstin}</>}</p>
+    <>
+      <SubPageHeader title={`Invoice #${order.number}`} subtitle={customer && fullName(customer)} {...back}>
+        <Link className="btn" to={`/orders/${order.id}/edit`}><Pencil aria-hidden="true" />Edit order</Link>
+        <button className="btn primary" onClick={() => window.print()}><Printer aria-hidden="true" />Print</button>
+      </SubPageHeader>
+      <article className="invoice panel">
+        <h3><Glasses aria-hidden="true" />{settings.shopName}{settings.branch && <span className="invoice-branch">{settings.branch} branch</span>}</h3>
+        <p>
+          {settings.address}
+          {(settings.phone || settings.altPhone) && <><br />{[settings.phone, settings.altPhone].filter(Boolean).join(' / ')}</>}
+          {settings.email && <><br />{settings.email}</>}
+          {settings.gstin && <><br />GSTIN: {settings.gstin}</>}
+        </p>
         <p>
           <b>Order #{order.number}</b><br />Ordered {formatDate(order.date)}, delivery {formatDate(order.dueDate)}<br />
           {customer && <>{fullName(customer)}, {customer.phone}{customer.altPhone && ` / ${customer.altPhone}`}</>}{consultant && <><br />Consultant: {fullName(consultant)}, {consultant.role}</>}
@@ -38,6 +52,7 @@ export default function Invoice({ order, onClose }: { order: Order; onClose: () 
         {(rx.pd || rx.pdRight || rx.pdLeft) && (
           <p>PD {rx.pdRight && rx.pdLeft ? `R ${rx.pdRight} / L ${rx.pdLeft}, total ${pdTotal(rx.pdRight, rx.pdLeft)}` : rx.pd} mm</p>
         )}
+        {rx.medicine.trim() && <div className="invoice-med"><b>Prescribed medicine</b><p>{rx.medicine}</p></div>}
         <table>
           <thead><tr><th>Item</th><th className="num">Qty</th><th className="num">Price</th><th className="num">Amount</th></tr></thead>
           <tbody>
@@ -55,8 +70,10 @@ export default function Invoice({ order, onClose }: { order: Order; onClose: () 
           <b>Balance</b><b>{m(t.balance)}</b>
         </div>
         {order.status === 'Cancelled' && <p><b>This order is cancelled.</b></p>}
-      </div>
-      <div className="form-actions"><button className="btn primary" onClick={() => window.print()}><Printer aria-hidden="true" />Print</button></div>
-    </Modal>
+        {settings.owner && (
+          <div className="signatory"><span>For {settings.shopName}</span><b>{settings.owner}</b><small>Authorised signatory</small></div>
+        )}
+      </article>
+    </>
   )
 }

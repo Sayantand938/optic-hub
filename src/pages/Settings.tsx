@@ -1,13 +1,15 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
-import { Database, Download, RotateCcw, Save, Settings as Cog, Store, Trash2, Upload } from 'lucide-react'
+import { Check, Database, Palette, ReceiptText, Download, RotateCcw, Save, Settings as Cog, Store, Trash2, Upload } from 'lucide-react'
 import { isData, normalize, useStore } from '../store'
-import { Field, PageHeader } from '../components'
+import { Choice, Field, FormSection, PageHeader, PHONE } from '../components'
+import { ACCENTS, useTheme } from '../theme'
 import { seed } from '../seed'
 import { isoDate } from '../utils'
 import type { Settings as S } from '../types'
 
 export default function Settings() {
   const { data, setData } = useStore()
+  const { mode, accent, setMode, setAccent } = useTheme()
   const [form, setForm] = useState<S>(data.settings)
   const [message, setMessage] = useState('')
   const set = (patch: Partial<S>) => { setForm((f) => ({ ...f, ...patch })); setMessage('') }
@@ -15,7 +17,7 @@ export default function Settings() {
   function save(e: FormEvent) {
     e.preventDefault()
     setData((d) => ({ ...d, settings: form }))
-    setMessage('Settings saved.')
+    setMessage('Shop details saved.')
   }
 
   function exportData() {
@@ -57,14 +59,23 @@ export default function Settings() {
     <>
       <PageHeader title="Settings" icon={Cog} subtitle="Shop details printed on invoices, and your data backups" />
       {message && <p className="notice" role="status">{message}</p>}
-      <section className="panel">
-        <h2><Store aria-hidden="true" />Shop details</h2>
-        <form className="form" onSubmit={save}>
+      <form className="page-form settings-form" onSubmit={save}>
+        <FormSection title="Shop details" icon={Store}>
           <Field label="Shop name *"><input required value={form.shopName} onChange={(e) => set({ shopName: e.target.value })} /></Field>
-          <Field label="Phone"><input value={form.phone} onChange={(e) => set({ phone: e.target.value })} /></Field>
-          <Field label="Email"><input type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} /></Field>
-          <Field label="GSTIN"><input value={form.gstin} onChange={(e) => set({ gstin: e.target.value })} /></Field>
-          <Field label="Address" wide><input value={form.address} onChange={(e) => set({ address: e.target.value })} /></Field>
+          <Field label="Branch name"><input value={form.branch} placeholder="e.g. Indiranagar" onChange={(e) => set({ branch: e.target.value })} /></Field>
+          <Field label="Address" wide><textarea rows={2} value={form.address} onChange={(e) => set({ address: e.target.value })} /></Field>
+          <Field label="Phone number"><input {...PHONE} value={form.phone} onChange={(e) => set({ phone: e.target.value })} /></Field>
+          <Field label="Alternative phone number"><input {...PHONE} value={form.altPhone} onChange={(e) => set({ altPhone: e.target.value })} /></Field>
+          <Field label="GST number (GSTIN)">
+            <input value={form.gstin} maxLength={15} autoCapitalize="characters" spellCheck={false} placeholder="15 characters, e.g. 29ABCDE1234F1Z5"
+              pattern="[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]" title="15 characters: 2-digit state code, PAN, entity number, Z, check character"
+              onChange={(e) => set({ gstin: e.target.value.toUpperCase().replace(/\s/g, '') })} />
+          </Field>
+          <Field label="Owner name"><input value={form.owner} onChange={(e) => set({ owner: e.target.value })} /></Field>
+          <Field label="Email (optional)"><input type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} /></Field>
+          <p className="form-hint wide">Shown at the top of every invoice. The owner signs as authorised signatory.</p>
+        </FormSection>
+        <FormSection title="Billing defaults" icon={ReceiptText}>
           <Field label="Currency">
             <select value={form.currency} onChange={(e) => set({ currency: e.target.value })}>
               {['INR', 'USD', 'EUR', 'GBP', 'AED'].map((c) => <option key={c}>{c}</option>)}
@@ -72,8 +83,31 @@ export default function Settings() {
           </Field>
           <Field label="Default tax %"><input type="number" min="0" max="100" step="0.01" value={form.taxRate} onChange={(e) => set({ taxRate: Number(e.target.value) })} /></Field>
           <Field label="Default delivery (days)"><input type="number" min="0" step="1" value={form.deliveryDays} onChange={(e) => set({ deliveryDays: Number(e.target.value) })} /></Field>
-          <div className="form-actions"><button className="btn primary"><Save aria-hidden="true" />Save settings</button></div>
-        </form>
+          <p className="form-hint wide">Used to fill in new orders; each order can still be changed.</p>
+        </FormSection>
+        <div className="form-actions"><button className="btn primary"><Save aria-hidden="true" />Save shop details</button></div>
+      </form>
+      <section className="panel">
+        <h2><Palette aria-hidden="true" />Appearance</h2>
+        <p className="muted">Applies right away, on this device only.</p>
+        <div className="form">
+          <fieldset className="theme-picker wide">
+            <legend>Theme</legend>
+            <div>
+              {ACCENTS.map((a) => (
+                <label key={a.value}>
+                  <input type="radio" name="accent" value={a.value} checked={accent === a.value} onChange={() => setAccent(a.value)} />
+                  <span className="theme-option">
+                    <span className="theme-swatch" aria-hidden="true" style={{ background: mode === 'dark' ? a.dark : a.light }}><Check /></span>
+                    {a.label}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <Choice label="Mode" name="mode" value={mode === 'dark' ? 'Dark' : 'Light'} options={['Light', 'Dark'] as const}
+            onChange={(v) => setMode(v === 'Dark' ? 'dark' : 'light')} />
+        </div>
       </section>
       <section className="panel">
         <h2><Database aria-hidden="true" />Data</h2>

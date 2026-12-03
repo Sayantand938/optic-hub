@@ -58,7 +58,7 @@ export interface Point { key: string; label: string; full: string; value: number
 /** Single-series area chart with a crosshair tooltip. */
 /**
  * Single-series area chart with a crosshair tooltip.
- * On narrow screens the plot gets a fixed width per day and scrolls sideways, so every date label stays readable;
+ * On narrow charts (phones) the plot gets a fixed width per day and scrolls sideways, so every date label stays readable;
  * the value axis stays pinned on the left and the view opens on the most recent days.
  */
 export function AreaChart({ points, format, formatTick, title, height = 250 }: {
@@ -72,7 +72,7 @@ export function AreaChart({ points, format, formatTick, title, height = 250 }: {
   const pad = { t: 14, r: 18, b: 28, l: 50 }
 
   // Narrow screens: give each point room for its own label and let the plot scroll.
-  const narrow = width > 0 && width < 640
+  const narrow = width > 0 && width < 520
   const perPoint = n > 45 ? 40 : 56
   const plotWidth = narrow ? Math.max(width, pad.l + pad.r + (n - 1) * perPoint) : width
   const scrolls = plotWidth > width
@@ -121,7 +121,7 @@ export function AreaChart({ points, format, formatTick, title, height = 250 }: {
               {!scrolls && ticks.map((t) => (
                 <text key={'t' + t} className="tick" x={pad.l - 8} y={y(t)} dy="0.32em" textAnchor="end">{formatTick(t)}</text>
               ))}
-              {points.map((p, i) => (i % every === 0 || i === n - 1) && (n - 1 - i >= every / 2 || i === n - 1) ? (
+              {points.map((p, i) => (i % every === 0 || i === n - 1) && (n - 1 - i >= every || i === n - 1) ? (
                 <text key={p.key} className="tick" x={x(i)} y={height - 8} textAnchor={anchor(i)}>{p.label}</text>
               ) : null)}
               <g key={sig}>
