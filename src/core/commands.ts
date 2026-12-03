@@ -69,6 +69,7 @@ export const delete_staff = ({ id }: { id: string }) =>
 export function save_lens({ lens: l }: { lens: LensProduct }): LensProduct {
   if (!t(l.name)) fail('Enter the lens name.')
   if (!(l.price >= 0) || !(l.mrp >= 0)) fail('Prices cannot be negative.')
+  if (l.mrp > 0 && l.price > l.mrp) fail('The selling price cannot be more than the MRP.')
   const lens = { ...l, id: l.id || uid(), name: t(l.name), type: t(l.type), material: t(l.material), coating: t(l.coating) || 'None', index: t(l.index), features: t(l.features) }
   change((d) => ({ ...d, lenses: upsert(d.lenses, lens) }))
   return lens
@@ -106,6 +107,8 @@ export function check_order({ order: o }: { order: Order }): OrderProblem | null
   const half = groupItems(o.items).find((g) => g.type === 'eyewear' && (!g.frame || !g.lens))
   if (half && half.type === 'eyewear') return no('items', `Eyewear ${half.no} has no ${half.frame ? 'lens' : 'frame'} yet. Edit it, or remove it.`)
   if (o.items.some((i) => !(i.qty >= 1) || !(i.price >= 0))) return no('items', 'Every item needs a quantity of at least 1 and a price.')
+  const overMrp = o.items.find((i) => i.mrp && i.price > i.mrp)
+  if (overMrp) return no('items', `The selling price of ${overMrp.description || 'an item'} is more than its MRP.`)
   if (o.payments.some((p) => !(p.amount > 0) || !p.date)) return no('payment', 'Every payment needs a date and an amount.')
   return null
 }

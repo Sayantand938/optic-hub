@@ -4,8 +4,7 @@ import { HashRouter } from 'react-router-dom'
 import App from './App'
 import { StoreProvider } from './store'
 import { ThemeProvider } from './theme'
-import '@fontsource-variable/plus-jakarta-sans'
-import '@fontsource-variable/jetbrains-mono'
+import '@fontsource-variable/inter'
 import './styles.css'
 
 createRoot(document.getElementById('root')!).render(

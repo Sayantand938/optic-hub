@@ -49,7 +49,7 @@ export default function LensForm() {
         </FormSection>
         <FormSection title="Price" icon={IndianRupee}>
           <Field label="MRP *"><input type="number" required min="0" step="1" value={l.mrp || ''} onChange={(e) => set({ mrp: Number(e.target.value) })} /></Field>
-          <Field label="Selling price *"><input type="number" required min="0" step="1" value={l.price || ''} onChange={(e) => set({ price: Number(e.target.value) })} /></Field>
+          <Field label="Selling price *"><input type="number" required min="0" max={l.mrp || undefined} step="1" value={l.price || ''} onChange={(e) => set({ price: Number(e.target.value) })} /></Field>
         </FormSection>
         <div className="form-actions page-actions">
           <button type="button" className="btn" onClick={goBack}>Cancel</button>

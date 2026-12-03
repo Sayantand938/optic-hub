@@ -87,6 +87,7 @@ export function FramePicker({ startOpen, confirmLabel, inSet, item, title = 'Fra
   function confirm() {
     if (!f.model.trim() && !specs.trim() && !mrp && !price) return void tell('Enter the frame details first.')
     const sell = price.trim() ? num(price) : num(mrp)
+    if (num(mrp) > 0 && sell > num(mrp)) return void tell('The selling price cannot be more than the MRP.')
     onSave({ id: item?.id ?? uid(), kind: 'frame', description: f.model.trim() || 'Frame', qty: Math.max(1, Math.round(num(qty)) || 1), price: sell, mrp: num(mrp) || sell, specs: specs.trim(), frame: f })
     setOpen(false)
   }
@@ -164,6 +165,7 @@ export function LensPicker({ startOpen, confirmLabel, inSet, item, title = 'Lens
   function confirm() {
     if (!name.trim()) return void tell('Pick a lens from the catalogue, or type its name.')
     const sell = price.trim() ? num(price) : num(mrp)
+    if (num(mrp) > 0 && sell > num(mrp)) return void tell('The selling price cannot be more than the MRP.')
     onSave({ id: item?.id ?? uid(), kind: 'lens', description: name.trim(), qty: Math.max(1, Math.round(num(qty)) || 1), price: sell, mrp: num(mrp) || sell, specs: specs.trim(), lensId })
     setOpen(false)
   }
