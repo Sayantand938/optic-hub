@@ -37,7 +37,31 @@ export interface Consultant extends Person {
 export const ORDER_STATUSES = ['Pending', 'In Lab', 'Ready', 'Delivered', 'Cancelled'] as const
 export type OrderStatus = (typeof ORDER_STATUSES)[number]
 
-export interface OrderItem { description: string; qty: number; price: number }
+/** Frame details picked on the order form; they make up the frame's line on the bill. */
+export interface FrameSpec { model: string; gender: string; material: string; size: string; shape: string; colour: string; warranty: string }
+
+/** One line on the bill. A frame or lens picked from the product pickers also carries its MRP and a spec line. */
+export interface OrderItem {
+  description: string; qty: number; price: number
+  kind?: 'frame' | 'lens'; mrp?: number; specs?: string
+  frame?: FrameSpec; lensId?: string
+}
+
+/** A lens in the shop's catalogue. price is the selling price. */
+export interface LensProduct {
+  id: string; type: string; name: string; material: string; coating: string; index: string
+  mrp: number; price: number; features: string
+}
+
+export const FRAME_GENDERS = ['MEN', 'WOMEN', 'KIDS', 'UNISEX']
+export const FRAME_MATERIALS = ['PLASTIC', 'TR90', 'PREMIUM THERMOPLASTIC TR100', 'SHELL', 'PREMIUM ACETATE', 'FULL RIM METAL',
+  'SEMI-RIMLESS / SUPRA', 'RIMLESS / 3 PIECE', 'MIXED METAL-TR']
+export const FRAME_SIZES = ['Small', 'Medium', 'Large', 'Oversized']
+export const FRAME_SHAPES = ['SQUARE / RECTANGULAR', 'ROUND / OVAL / PANTO', 'CAT EYE / BUTTERFLY', 'HEXA / GEOMETRIC',
+  'AVIATOR / DOUBLE BRIDGE', 'WRAP / SPORTY', 'CLUBMASTER / BROWLINE', 'WAYFARER']
+export const FRAME_COLOURS = ['Gold', 'Rose Gold', 'Silver', 'Gunmetal', 'Transparent', 'White', 'Black', 'Brown', 'Tortoise', 'Blue', 'Red',
+  'Maroon', 'Orange', 'Yellow', 'Beige', 'Pink', 'Purple', 'Violet', 'Green', 'Grey', 'Multi-Colour']
+export const FRAME_WARRANTIES = ['3 MONTHS WARRANTY', '6 MONTHS WARRANTY', '1 YEAR WARRANTY', '1.5 YEARS WARRANTY']
 
 export interface Order {
   id: string; number: number; customerId: string; consultantId: string
@@ -63,5 +87,5 @@ export const DESIGNATIONS = ['Optician', 'Sales associate', 'Lens fitter', 'Rece
 export interface Draft extends Order { updatedAt: string }
 
 export interface Data {
-  customers: Customer[]; consultants: Consultant[]; staff: Staff[]; orders: Order[]; drafts: Draft[]; settings: Settings
+  customers: Customer[]; consultants: Consultant[]; staff: Staff[]; orders: Order[]; drafts: Draft[]; lenses: LensProduct[]; settings: Settings
 }

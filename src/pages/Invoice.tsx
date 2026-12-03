@@ -25,6 +25,9 @@ const eyeLine = (label: string, e: Eye) => {
   return `${label}: ${parts.join(', ')}`
 }
 
+/** What the customer saved against MRP on frames and lenses. */
+const savings = (o: Order) => o.items.reduce((s, i) => s + (i.mrp && i.mrp > i.price ? (i.mrp - i.price) * i.qty : 0), 0)
+
 /** Plain-text invoice for WhatsApp, SMS and the share sheet. */
 function invoiceText(s: Settings, o: Order, c: Customer | undefined) {
   const t = totals(o)
@@ -37,10 +40,14 @@ function invoiceText(s: Settings, o: Order, c: Customer | undefined) {
     c ? `Dear ${fullName(c)},` : '',
     'Thank you for your order.',
     '',
-    ...o.items.map((i) => `${i.description} x${i.qty}: ${m(i.qty * i.price)}`),
+    ...o.items.flatMap((i) => [
+      `${i.kind === 'frame' ? 'Frame: ' : i.kind === 'lens' ? 'Lens: ' : ''}${i.description} x${i.qty}: ${m(i.qty * i.price)}${i.mrp && i.mrp > i.price ? ` (MRP ${m(i.qty * i.mrp)})` : ''}`,
+      ...(i.specs ? [`  ${i.specs}`] : []),
+    ]),
     o.discount ? `Discount: -${m(o.discount)}` : '',
     t.tax ? `Tax (${o.taxRate}%): ${m(t.tax)}` : '',
     `*Total: ${m(t.total)}*`,
+    savings(o) + o.discount > 0 ? `You saved ${m(savings(o) + o.discount)}` : '',
     `Paid: ${m(Math.min(o.advance, t.total))}`,
     t.balance > 0 ? `*Balance due: ${m(t.balance)}*` : 'Fully paid',
     '',
@@ -78,6 +85,7 @@ export default function Invoice() {
   const m = (n: number) => money(n, settings.currency)
   const rx = order.prescription
   const paid = Math.min(order.advance, t.total)
+  const saved = savings(order) + order.discount
   const text = invoiceText(settings, order, customer)
   const phone = customer ? dialable(customer.phone, settings.currency) : ''
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
@@ -189,7 +197,16 @@ export default function Invoice() {
           <thead><tr><th className="inv-n">#</th><th>Item</th><th className="num">Qty</th><th className="num">Rate</th><th className="num">Amount</th></tr></thead>
           <tbody>
             {order.items.map((i, n) => (
-              <tr key={n}><td className="inv-n">{n + 1}</td><td>{i.description}</td><td className="num">{i.qty}</td><td className="num">{m(i.price)}</td><td className="num">{m(i.qty * i.price)}</td></tr>
+              <tr key={n}>
+                <td className="inv-n">{n + 1}</td>
+                <td>
+                  <span className="inv-item">{i.description}{i.kind && <span className="muted"> ({i.kind === 'frame' ? 'Frame' : 'Lens'})</span>}</span>
+                  {i.specs && <small className="inv-spec">{i.specs}</small>}
+                </td>
+                <td className="num">{i.qty}</td>
+                <td className="num">{i.mrp && i.mrp > i.price && <s className="inv-mrp">{m(i.mrp)}</s>}{m(i.price)}</td>
+                <td className="num">{m(i.qty * i.price)}</td>
+              </tr>
             ))}
           </tbody>
         </table>
@@ -206,6 +223,7 @@ export default function Invoice() {
               <span>SGST ({order.taxRate / 2}%)</span><span>{m(t.tax / 2)}</span>
             </> : order.taxRate > 0 && <><span>Tax ({order.taxRate}%)</span><span>{m(t.tax)}</span></>}
             <b>Total</b><b>{m(t.total)}</b>
+            {saved > 0 && <><span className="inv-saved">You saved</span><span className="inv-saved">{m(saved)}</span></>}
             <span>Paid</span><span>{m(paid)}</span>
             <b>Balance</b><b>{m(t.balance)}</b>
           </div>

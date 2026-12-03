@@ -4,6 +4,7 @@ import { ClipboardList, Eye, FilePen, IndianRupee, NotebookPen, Plus, Save, Shop
 import { upsert, useStore } from '../store'
 import { Field, FormSection, IconButton, KebabMenu, NotFound, RxFields, STATUS_ICONS, statusClass, SubPageHeader, useGoBack } from '../components'
 import { Select } from '../Select'
+import { FramePicker, LensPicker } from '../ProductPickers'
 import { emptyPrescription, fullName, isoDate, money, nextShopNo, totals, uid } from '../utils'
 import { ORDER_STATUSES, type Data, type Order, type OrderItem, type OrderStatus } from '../types'
 
@@ -12,7 +13,7 @@ const nextNumber = (data: Data) => Math.max(1000, ...data.orders.map((o) => o.nu
 const blank = (data: Data, customerId = ''): Order => ({
   id: uid(), number: nextNumber(data),
   customerId, consultantId: '', date: isoDate(), dueDate: isoDate(data.settings.deliveryDays),
-  items: [{ description: '', qty: 1, price: 0 }], discount: 0, taxRate: 0, shopNo: nextShopNo(data.orders),
+  items: [], discount: 0, taxRate: 0, shopNo: nextShopNo(data.orders),
   advance: 0, status: 'Pending', notes: '',
   prescription: structuredClone(data.customers.find((c) => c.id === customerId)?.prescription ?? emptyPrescription()),
 })
@@ -61,6 +62,18 @@ export default function OrderForm() {
   const set = (patch: Partial<Order>) => setO((x) => x && { ...x, ...patch })
   const setItem = (i: number, patch: Partial<OrderItem>) => set({ items: o.items.map((it, n) => (n === i ? { ...it, ...patch } : it)) })
   const sum = totals(o)
+  // Frame and lens lines come from the pickers; everything else is a free-text "other item".
+  const byKind = (k: 'frame' | 'lens') => o.items.map((item, i) => ({ item, i })).find((x) => x.item.kind === k)
+  const others = o.items.map((item, i) => ({ item, i })).filter((x) => !x.item.kind)
+  const putKind = (k: 'frame' | 'lens', item: OrderItem | null) => {
+    const at = byKind(k)?.i
+    const rest = o.items.filter((_, i) => i !== at)
+    if (!item) return set({ items: rest })
+    const items = [...o.items]
+    if (at === undefined) items.splice(k === 'frame' ? 0 : o.items.some((x) => x.kind === 'frame') ? 1 : 0, 0, item)
+    else items[at] = item
+    set({ items })
+  }
   const MoneyIcon = cur === 'INR' ? IndianRupee : Wallet
 
   // The customer's latest order carries their current prescription, so saving it updates the customer too.
@@ -71,6 +84,7 @@ export default function OrderForm() {
   function save(e: FormEvent) {
     e.preventDefault()
     if (!o) return
+    if (o.items.length === 0) return alert('Add a frame, a lens or another item before saving the order.')
     done.current = true
     const rx = structuredClone(o.prescription)
     setData((d) => ({
@@ -151,18 +165,24 @@ export default function OrderForm() {
         </FormSection>
 
         <FormSection title="Items" icon={ShoppingBag}>
-          <div className="items wide">
-            <b>Frame / lens / accessory</b><b>Qty</b><b>Unit price</b><span />
-            {o.items.map((it, i) => [
-              <input key={'d' + i} required aria-label={`Item ${i + 1} description`} value={it.description} onChange={(e) => setItem(i, { description: e.target.value })} />,
-              <input key={'q' + i} required type="number" min="1" step="1" aria-label={`Item ${i + 1} quantity`} value={it.qty || ''} onChange={(e) => setItem(i, { qty: Number(e.target.value) })} />,
-              <input key={'p' + i} type="number" min="0" step="0.01" aria-label={`Item ${i + 1} unit price`} value={it.price || ''} onChange={(e) => setItem(i, { price: Number(e.target.value) })} />,
-              <IconButton key={'x' + i} icon={X} label={`Remove item ${i + 1}`} disabled={o.items.length === 1}
-                onClick={() => set({ items: o.items.filter((_, n) => n !== i) })} />,
-            ])}
+          <div className="product-pickers wide">
+            <FramePicker key={'f' + o.id} item={byKind('frame')?.item} cur={cur} onSave={(it) => putKind('frame', it)} onRemove={() => putKind('frame', null)} />
+            <LensPicker key={'l' + o.id} item={byKind('lens')?.item} catalogue={data.lenses} cur={cur} onSave={(it) => putKind('lens', it)} onRemove={() => putKind('lens', null)} />
           </div>
+          <h3 className="wide other-items-title">Other items <span className="muted">(cases, solutions, accessories)</span></h3>
+          {others.length > 0 && (
+            <div className="items wide">
+              <b>Item</b><b>Qty</b><b>Unit price</b><span />
+              {others.map(({ item: it, i }, n) => [
+                <input key={'d' + i} required aria-label={`Other item ${n + 1} description`} value={it.description} onChange={(e) => setItem(i, { description: e.target.value })} />,
+                <input key={'q' + i} required type="number" min="1" step="1" aria-label={`Other item ${n + 1} quantity`} value={it.qty || ''} onChange={(e) => setItem(i, { qty: Number(e.target.value) })} />,
+                <input key={'p' + i} type="number" min="0" step="0.01" aria-label={`Other item ${n + 1} unit price`} value={it.price || ''} onChange={(e) => setItem(i, { price: Number(e.target.value) })} />,
+                <IconButton key={'x' + i} icon={X} label={`Remove other item ${n + 1}`} onClick={() => set({ items: o.items.filter((_, k) => k !== i) })} />,
+              ])}
+            </div>
+          )}
           <div className="wide">
-            <button type="button" className="btn" onClick={() => set({ items: [...o.items, { description: '', qty: 1, price: 0 }] })}><Plus aria-hidden="true" />Add item</button>
+            <button type="button" className="btn" onClick={() => set({ items: [...o.items, { description: '', qty: 1, price: 0 }] })}><Plus aria-hidden="true" />Add other item</button>
           </div>
         </FormSection>
 

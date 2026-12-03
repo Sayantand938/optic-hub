@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { BookOpenText, Contact, House, LayoutDashboard, Moon, ReceiptText, Settings as Cog, Stethoscope, Sun, TriangleAlert, Users } from 'lucide-react'
+import { BookOpenText, Contact, House, Sparkles, LayoutDashboard, Moon, ReceiptText, Settings as Cog, Stethoscope, Sun, TriangleAlert, Users } from 'lucide-react'
 import { useStore } from './store'
 import { useTheme } from './theme'
 import { isoDate } from './utils'
@@ -17,12 +17,14 @@ import ConsultantForm from './pages/ConsultantForm'
 import OrderForm from './pages/OrderForm'
 import Invoice from './pages/Invoice'
 import StaffList from './pages/StaffList'
+import LensCatalogue from './pages/LensCatalogue'
+import LensForm from './pages/LensForm'
 import StaffForm from './pages/StaffForm'
 
 const links = [
   ['/', 'Home', House], ['/dashboard', 'Dashboard', LayoutDashboard], ['/orders', 'Orders', ReceiptText],
   ['/order-book', 'Order book', BookOpenText], ['/customers', 'Customers', Users],
-  ['/consultants', 'Consultants', Stethoscope], ['/staff', 'Staff', Contact], ['/settings', 'Settings', Cog],
+  ['/consultants', 'Consultants', Stethoscope], ['/staff', 'Staff', Contact], ['/lenses', 'Lenses', Sparkles], ['/settings', 'Settings', Cog],
 ] as const
 
 /** Spectacles mark: the frame draws itself in, the lenses catch a glint. */
@@ -106,6 +108,9 @@ export default function App() {
             <Route path="/staff" element={<StaffList />} />
             <Route path="/staff/new" element={<StaffForm />} />
             <Route path="/staff/:id/edit" element={<StaffForm />} />
+            <Route path="/lenses" element={<LensCatalogue />} />
+            <Route path="/lenses/new" element={<LensForm />} />
+            <Route path="/lenses/:id/edit" element={<LensForm />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

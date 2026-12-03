@@ -1,3 +1,4 @@
+import { DEFAULT_LENSES } from './lensCatalogue'
 import type { Customer, Data, Order, OrderItem, OrderStatus, Prescription } from './types'
 import { emptyLens, isoDate, totals } from './utils'
 
@@ -107,6 +108,7 @@ export function seed(): Data {
     staff,
     orders,
     drafts: [],
+    lenses: DEFAULT_LENSES,
     settings: {
       shopName: 'ClearView Opticals', branch: 'Indiranagar', owner: 'Rakesh Menon',
       phone: '080 4000 1234', altPhone: '98450 00123', email: 'hello@clearview.example',

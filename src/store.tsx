@@ -1,5 +1,6 @@
+import { DEFAULT_LENSES } from './lensCatalogue'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { AGE_GROUPS, GENDERS, SALUTATIONS, type Consultant, type Customer, type Data, type Person, type Prescription, type Staff } from './types'
+import { AGE_GROUPS, GENDERS, SALUTATIONS, type Consultant, type Customer, type Data, type LensProduct, type Person, type Prescription, type Staff } from './types'
 import { emptyEye, emptyLens, emptyPrescription } from './utils'
 import { seed } from './seed'
 
@@ -60,6 +61,8 @@ export function normalize(d: Data): Data {
       id: c.id, createdAt: c.createdAt ?? '', prescription: prescription(c.prescription), notes: c.notes ?? '', ...person(c),
     })),
     orders: withShopNumbers(d.orders.map((o: any) => ({ ...o, prescription: prescription(o.prescription) }))),
+    // Saved before the lens catalogue existed: start from the client's price list.
+    lenses: Array.isArray(d.lenses) ? d.lenses.map(({ offer: _, ...l }: LensProduct & { offer?: string }) => l) : DEFAULT_LENSES,
     drafts: (Array.isArray(d.drafts) ? d.drafts : []).map((o: any) => ({ ...o, prescription: prescription(o.prescription), updatedAt: str(o.updatedAt), shopNo: Number(o.shopNo) || 0 })),
     // Saved before staff existed: start with none.
     staff: (Array.isArray(d.staff) ? d.staff : []).map((s: any): Staff => ({

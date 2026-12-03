@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import {
   BadgeIndianRupee, BookOpenText, ChevronRight, ClipboardPlus, Contact, LayoutDashboard, MapPin, Phone, ReceiptText,
-  Settings as Cog, Stethoscope, TriangleAlert, UserRound, UserRoundPlus, Users, type LucideIcon,
+  Settings as Cog, Sparkles, Stethoscope, TriangleAlert, UserRound, UserRoundPlus, Users, type LucideIcon,
 } from 'lucide-react'
 import { useStore } from '../store'
 import { greeting, isoDate } from '../utils'
@@ -56,6 +56,7 @@ export default function Home() {
     {
       title: 'Shop',
       tiles: [
+        { to: '/lenses', label: 'Lens catalogue', note: `${data.lenses.length} lenses`, icon: Sparkles },
         { to: '/dashboard', label: 'Dashboard', note: 'Sales and charts', icon: LayoutDashboard },
         { to: '/settings', label: 'Settings', note: 'Shop, theme, backup', icon: Cog },
       ],

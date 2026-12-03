@@ -119,7 +119,7 @@ export default function Settings() {
           <label className="btn"><Upload aria-hidden="true" />Import backup<input type="file" accept="application/json" hidden onChange={importData} /></label>
           <button className="btn" onClick={() => replaceAll(seed(), 'Replace all data with sample data?', 'Sample data loaded.')}><RotateCcw aria-hidden="true" />Load sample data</button>
           <button className="btn danger" onClick={() => replaceAll(
-            { customers: [], consultants: [], staff: [], orders: [], drafts: [], settings: data.settings },
+            { customers: [], consultants: [], staff: [], orders: [], drafts: [], lenses: data.lenses, settings: data.settings },
             'Delete all customers, orders, consultants and staff?', 'All records deleted.')}><Trash2 aria-hidden="true" />Delete all records</button>
         </div>
       </section>
