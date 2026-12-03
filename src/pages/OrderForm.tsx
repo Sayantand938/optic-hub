@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ClipboardList, Eye, FilePen, IndianRupee, NotebookPen, Plus, Save, ShoppingBag, Trash2, Wallet, X } from 'lucide-react'
+import { ClipboardList, Eye, FilePen, Glasses, IndianRupee, NotebookPen, Plus, Save, ShoppingBag, Sparkles, Trash2, UserPlus, Wallet, X } from 'lucide-react'
 import { upsert, useStore } from '../store'
 import { Field, FormSection, IconButton, KebabMenu, NotFound, RxFields, STATUS_ICONS, statusClass, SubPageHeader, useGoBack } from '../components'
 import { Select } from '../Select'
 import { FramePicker, LensPicker } from '../ProductPickers'
+import { QuickCustomer } from '../QuickCustomer'
 import { emptyPrescription, fullName, isoDate, money, nextShopNo, totals, uid } from '../utils'
 import { ORDER_STATUSES, type Data, type Order, type OrderItem, type OrderStatus } from '../types'
 
@@ -43,6 +44,10 @@ export default function OrderForm() {
     const pre = params.get('customer') ?? ''
     return blank(data, data.customers.some((c) => c.id === pre) ? pre : '')
   })
+  // A frame or lens being added; it joins the order once confirmed.
+  const [adding, setAdding] = useState<'frame' | 'lens' | null>(null)
+  // What was typed in the customer search when "Add new customer" was tapped.
+  const [quickAdd, setQuickAdd] = useState<string | null>(null)
   const back = { back: '/orders', backLabel: 'Back to orders' }
   const cur = data.settings.currency
   const customer = (cid: string) => data.customers.find((c) => c.id === cid)
@@ -63,16 +68,19 @@ export default function OrderForm() {
   const setItem = (i: number, patch: Partial<OrderItem>) => set({ items: o.items.map((it, n) => (n === i ? { ...it, ...patch } : it)) })
   const sum = totals(o)
   // Frame and lens lines come from the pickers; everything else is a free-text "other item".
-  const byKind = (k: 'frame' | 'lens') => o.items.map((item, i) => ({ item, i })).find((x) => x.item.kind === k)
+  const products = o.items.map((item, i) => ({ item, i })).filter((x) => x.item.kind)
   const others = o.items.map((item, i) => ({ item, i })).filter((x) => !x.item.kind)
-  const putKind = (k: 'frame' | 'lens', item: OrderItem | null) => {
-    const at = byKind(k)?.i
-    const rest = o.items.filter((_, i) => i !== at)
-    if (!item) return set({ items: rest })
-    const items = [...o.items]
-    if (at === undefined) items.splice(k === 'frame' ? 0 : o.items.some((x) => x.kind === 'frame') ? 1 : 0, 0, item)
-    else items[at] = item
-    set({ items })
+  const count = (k: 'frame' | 'lens') => products.filter((x) => x.item.kind === k).length
+  // Each frame and lens is numbered within its kind once there is more than one.
+  const titleOf = (n: number) => {
+    const k = o.items[n].kind!, label = k === 'frame' ? 'Frame' : 'Lens'
+    return count(k) > 1 ? `${label} ${products.filter((x) => x.item.kind === k && x.i <= n).length}` : label
+  }
+  // Frames and lenses stay above the other items, in the order they were added.
+  const addProduct = (item: OrderItem) => {
+    const at = products.length ? products[products.length - 1].i + 1 : 0
+    set({ items: [...o.items.slice(0, at), item, ...o.items.slice(at)] })
+    setAdding(null)
   }
   const MoneyIcon = cur === 'INR' ? IndianRupee : Wallet
 
@@ -137,7 +145,10 @@ export default function OrderForm() {
           <Field label="Customer *">
             <Select label="Customer" required searchable placeholder="Select customer" value={o.customerId}
               options={data.customers.map((c) => ({ value: c.id, label: fullName(c), hint: [c.phone, c.city].filter(Boolean).join(', ') }))}
-              onChange={(id) => set({ customerId: id, prescription: structuredClone(customer(id)?.prescription ?? emptyPrescription()) })} />
+              onChange={(id) => set({ customerId: id, prescription: structuredClone(customer(id)?.prescription ?? emptyPrescription()) })}
+              action={{ icon: UserPlus, label: (q) => (q ? `Add “${q}” as a new customer` : 'Add new customer'), onSelect: setQuickAdd }} />
+            {/* A new customer keeps the prescription already entered on this order. */}
+            {quickAdd !== null && <QuickCustomer initial={quickAdd} onSaved={(c) => set({ customerId: c.id })} onClose={() => setQuickAdd(null)} />}
           </Field>
           <Field label="Consultant">
             <Select<string> label="Consultant" searchable placeholder="None" value={o.consultantId}
@@ -166,8 +177,20 @@ export default function OrderForm() {
 
         <FormSection title="Items" icon={ShoppingBag}>
           <div className="product-pickers wide">
-            <FramePicker key={'f' + o.id} item={byKind('frame')?.item} cur={cur} onSave={(it) => putKind('frame', it)} onRemove={() => putKind('frame', null)} />
-            <LensPicker key={'l' + o.id} item={byKind('lens')?.item} catalogue={data.lenses} cur={cur} onSave={(it) => putKind('lens', it)} onRemove={() => putKind('lens', null)} />
+            {products.map(({ item, i }) => {
+              const props = { key: item.id ?? `${o.id}-${i}`, item, title: titleOf(i), cur,
+                onSave: (it: OrderItem) => set({ items: o.items.map((x, n) => (n === i ? it : x)) }),
+                onRemove: () => set({ items: o.items.filter((_, n) => n !== i) }) }
+              return item.kind === 'frame' ? <FramePicker {...props} /> : <LensPicker {...props} catalogue={data.lenses} />
+            })}
+            {adding === 'frame' && <FramePicker key="new-frame" cur={cur} onSave={addProduct} onRemove={() => setAdding(null)} onCancel={() => setAdding(null)} />}
+            {adding === 'lens' && <LensPicker key="new-lens" catalogue={data.lenses} cur={cur} onSave={addProduct} onRemove={() => setAdding(null)} onCancel={() => setAdding(null)} />}
+            {!adding && (
+              <div className="product-add-row">
+                <button type="button" className="btn product-add" onClick={() => setAdding('frame')}><Glasses aria-hidden="true" />{count('frame') ? 'Add another frame' : 'Add frame'}</button>
+                <button type="button" className="btn product-add" onClick={() => setAdding('lens')}><Sparkles aria-hidden="true" />{count('lens') ? 'Add another lens' : 'Add lens'}</button>
+              </div>
+            )}
           </div>
           <h3 className="wide other-items-title">Other items <span className="muted">(cases, solutions, accessories)</span></h3>
           {others.length > 0 && (

@@ -4,7 +4,7 @@ import { Pencil, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { useStore } from '../store'
 import { Empty, Field, KebabMenu, PageHeader, Search } from '../components'
 import { Select } from '../Select'
-import { money } from '../utils'
+import { matches, money } from '../utils'
 import type { LensProduct } from '../types'
 
 const PAGE = 30
@@ -28,7 +28,7 @@ export default function LensCatalogue() {
   const q = query.trim().toLowerCase()
   const rows = data.lenses
     .filter((l) => (Object.keys(filter) as (keyof Filter)[]).every((k) => !filter[k] || l[k] === filter[k]))
-    .filter((l) => !q || `${l.name} ${l.features} ${l.type} ${l.material} ${l.coating} ${l.index}`.toLowerCase().includes(q))
+    .filter((l) => !q || matches(`${l.name} ${l.features} ${l.type} ${l.material} ${l.coating} ${l.index}`, q))
 
   function remove(l: LensProduct) {
     if (confirm(`Remove ${l.name} from the catalogue? Orders that already use it keep their details.`))

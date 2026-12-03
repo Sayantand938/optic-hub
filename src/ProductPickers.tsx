@@ -1,8 +1,8 @@
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { Check, Glasses, Pencil, Plus, Sparkles, Trash2, type LucideIcon } from 'lucide-react'
+import { Check, Glasses, Pencil, Sparkles, Trash2, type LucideIcon } from 'lucide-react'
 import { Field } from './components'
 import { Select } from './Select'
-import { money } from './utils'
+import { money, uid } from './utils'
 import {
   FRAME_COLOURS, FRAME_GENDERS, FRAME_MATERIALS, FRAME_SHAPES, FRAME_SIZES, FRAME_WARRANTIES,
   type FrameSpec, type LensProduct, type OrderItem,
@@ -39,6 +39,7 @@ function Summary({ item, tag, icon: Icon, cur, onEdit, onRemove }: {
         <span className="product-prices">
           <b>{priceText(item.price, cur)}</b>
           {saving ? <s>{priceText(item.mrp!, cur)}</s> : null}
+          {item.qty > 1 && <span className="product-qty">× {item.qty} = <b>{priceText(item.price * item.qty, cur)}</b></span>}
         </span>
       </div>
       <div className="product-actions">
@@ -59,33 +60,41 @@ function Shell({ title, icon: Icon, children }: { title: string; icon: LucideIco
 }
 
 /** Frame details, as on the shop's selection sheet. */
-export function FramePicker({ item, cur, onSave, onRemove }: {
-  item?: OrderItem; cur: string; onSave: (item: OrderItem) => void; onRemove: () => void
+export function FramePicker({ item, title = 'Frame', cur, onSave, onRemove, onCancel }: {
+  /** Missing for a frame being added: the picker then starts open. */
+  item?: OrderItem; title?: string; cur: string; onSave: (item: OrderItem) => void; onRemove: () => void; onCancel?: () => void
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(!item)
   const [f, setF] = useState<FrameSpec>(() => item?.frame ?? emptyFrame())
   const [mrp, setMrp] = useState(() => (item?.mrp ? String(item.mrp) : ''))
   const [price, setPrice] = useState(() => (item ? String(item.price) : ''))
+  const [qty, setQty] = useState(() => String(item?.qty ?? 1))
   const [specs, setSpecs] = useState(() => item?.specs ?? '')
+  // Start every edit from the saved line, not from an earlier unfinished edit.
+  function edit() {
+    if (!item) return
+    setF(item.frame ?? emptyFrame()); setMrp(item.mrp ? String(item.mrp) : ''); setPrice(String(item.price)); setQty(String(item.qty)); setSpecs(item.specs ?? '')
+    setOpen(true)
+  }
+  const cancel = () => (item ? setOpen(false) : onCancel?.())
   const set = (patch: Partial<FrameSpec>) => setF((x) => { const n = { ...x, ...patch }; setSpecs(frameSpecs(n)); return n })
 
   function confirm() {
     if (!f.model.trim() && !specs.trim() && !mrp && !price) return alert('Enter the frame details first.')
     const sell = price.trim() ? num(price) : num(mrp)
-    onSave({ kind: 'frame', description: f.model.trim() || 'Frame', qty: item?.qty ?? 1, price: sell, mrp: num(mrp) || sell, specs: specs.trim(), frame: f })
+    onSave({ id: item?.id ?? uid(), kind: 'frame', description: f.model.trim() || 'Frame', qty: Math.max(1, Math.round(num(qty)) || 1), price: sell, mrp: num(mrp) || sell, specs: specs.trim(), frame: f })
     setOpen(false)
   }
-  function clear() { setF(emptyFrame()); setMrp(''); setPrice(''); setSpecs('') }
+  function clear() { setF(emptyFrame()); setMrp(''); setPrice(''); setQty('1'); setSpecs('') }
 
-  if (!open) return (
-    <Shell title="Frame" icon={Glasses}>
-      {item ? <Summary item={item} tag="Frame" icon={Glasses} cur={cur} onEdit={() => setOpen(true)} onRemove={() => { clear(); onRemove() }} />
-        : <button type="button" className="btn product-add" onClick={() => setOpen(true)}><Plus aria-hidden="true" />Add frame</button>}
-    </Shell>
+  if (!open && item) return (
+    <section className="product-picker is-closed" aria-label={title}>
+      <Summary item={item} tag={title} icon={Glasses} cur={cur} onEdit={edit} onRemove={onRemove} />
+    </section>
   )
 
   return (
-    <Shell title="Frame" icon={Glasses}>
+    <Shell title={item ? title : 'New frame'} icon={Glasses}>
       <div className="form product-form" onKeyDown={noSubmit}>
         <Field label="Brand name and model no." wide><input autoFocus value={f.model} placeholder="e.g. Ray-Ban RB5154" onChange={(e) => set({ model: e.target.value })} /></Field>
         <Field label="Gender"><Select label="Gender" placeholder="Select gender" value={f.gender} options={opts(FRAME_GENDERS)} onChange={(gender) => set({ gender })} /></Field>
@@ -96,12 +105,13 @@ export function FramePicker({ item, cur, onSave, onRemove }: {
         <Field label="Warranty"><Select label="Warranty" placeholder="Select warranty" value={f.warranty} options={opts(FRAME_WARRANTIES)} onChange={(warranty) => set({ warranty })} /></Field>
         <Field label="MRP"><input type="number" min="0" step="1" inputMode="decimal" value={mrp} onChange={(e) => setMrp(e.target.value)} /></Field>
         <Field label="Selling price"><input type="number" min="0" step="1" inputMode="decimal" value={price} placeholder={mrp || ''} onChange={(e) => setPrice(e.target.value)} /></Field>
+        <Field label="Quantity"><input type="number" min="1" step="1" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} /></Field>
         <Field label="Frame details (printed on the bill)" wide>
           <textarea rows={2} value={specs} onChange={(e) => setSpecs(e.target.value)} placeholder="Filled in from the choices above; you can change it" />
         </Field>
         <div className="product-buttons wide">
           <button type="button" className="btn" onClick={clear}>Clear</button>
-          {item && <button type="button" className="btn" onClick={() => setOpen(false)}>Cancel</button>}
+          <button type="button" className="btn" onClick={cancel}>Cancel</button>
           <button type="button" className="btn primary" onClick={confirm}><Check aria-hidden="true" />Confirm frame</button>
         </div>
       </div>
@@ -110,16 +120,24 @@ export function FramePicker({ item, cur, onSave, onRemove }: {
 }
 
 /** Lens from the catalogue, narrowed by type, material, coating and index. Every field stays editable after picking. */
-export function LensPicker({ item, catalogue, cur, onSave, onRemove }: {
-  item?: OrderItem; catalogue: LensProduct[]; cur: string; onSave: (item: OrderItem) => void; onRemove: () => void
+export function LensPicker({ item, title = 'Lens', catalogue, cur, onSave, onRemove, onCancel }: {
+  /** Missing for a lens being added: the picker then starts open. */
+  item?: OrderItem; title?: string; catalogue: LensProduct[]; cur: string; onSave: (item: OrderItem) => void; onRemove: () => void; onCancel?: () => void
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(!item)
   const [filter, setFilter] = useState({ type: '', material: '', coating: '', index: '' })
   const [lensId, setLensId] = useState(item?.lensId ?? '')
   const [name, setName] = useState(item?.description ?? '')
   const [mrp, setMrp] = useState(item?.mrp ? String(item.mrp) : '')
   const [price, setPrice] = useState(item ? String(item.price) : '')
+  const [qty, setQty] = useState(String(item?.qty ?? 1))
   const [specs, setSpecs] = useState(item?.specs ?? '')
+  function edit() {
+    if (!item) return
+    setLensId(item.lensId ?? ''); setName(item.description); setMrp(item.mrp ? String(item.mrp) : ''); setPrice(String(item.price)); setQty(String(item.qty)); setSpecs(item.specs ?? '')
+    setOpen(true)
+  }
+  const cancel = () => (item ? setOpen(false) : onCancel?.())
 
   // Filter choices come from the catalogue itself, so every lens can be reached.
   const choices = useMemo(() => {
@@ -137,16 +155,15 @@ export function LensPicker({ item, catalogue, cur, onSave, onRemove }: {
   function confirm() {
     if (!name.trim()) return alert('Pick a lens from the catalogue, or type its name.')
     const sell = price.trim() ? num(price) : num(mrp)
-    onSave({ kind: 'lens', description: name.trim(), qty: item?.qty ?? 1, price: sell, mrp: num(mrp) || sell, specs: specs.trim(), lensId })
+    onSave({ id: item?.id ?? uid(), kind: 'lens', description: name.trim(), qty: Math.max(1, Math.round(num(qty)) || 1), price: sell, mrp: num(mrp) || sell, specs: specs.trim(), lensId })
     setOpen(false)
   }
-  function clear() { setLensId(''); setName(''); setMrp(''); setPrice(''); setSpecs('') }
+  function clear() { setLensId(''); setName(''); setMrp(''); setPrice(''); setQty('1'); setSpecs('') }
 
-  if (!open) return (
-    <Shell title="Lens" icon={Sparkles}>
-      {item ? <Summary item={item} tag="Lens" icon={Sparkles} cur={cur} onEdit={() => setOpen(true)} onRemove={() => { clear(); onRemove() }} />
-        : <button type="button" className="btn product-add" onClick={() => setOpen(true)}><Plus aria-hidden="true" />Add lens</button>}
-    </Shell>
+  if (!open && item) return (
+    <section className="product-picker is-closed" aria-label={title}>
+      <Summary item={item} tag={title} icon={Sparkles} cur={cur} onEdit={edit} onRemove={onRemove} />
+    </section>
   )
 
   const filterField = (k: keyof typeof filter, label: string, all: string) => (
@@ -158,7 +175,7 @@ export function LensPicker({ item, catalogue, cur, onSave, onRemove }: {
   )
 
   return (
-    <Shell title="Lens" icon={Sparkles}>
+    <Shell title={item ? title : 'New lens'} icon={Sparkles}>
       <div className="form product-form" onKeyDown={noSubmit}>
         {filterField('type', 'Lens type', 'All types')}
         {filterField('material', 'Lens material', 'All materials')}
@@ -172,10 +189,11 @@ export function LensPicker({ item, catalogue, cur, onSave, onRemove }: {
         <Field label="Lens name" wide><input value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="MRP"><input type="number" min="0" step="1" inputMode="decimal" value={mrp} onChange={(e) => setMrp(e.target.value)} /></Field>
         <Field label="Selling price"><input type="number" min="0" step="1" inputMode="decimal" value={price} placeholder={mrp || ''} onChange={(e) => setPrice(e.target.value)} /></Field>
+        <Field label="Quantity"><input type="number" min="1" step="1" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} /></Field>
         <Field label="Lens details (printed on the bill)" wide><textarea rows={2} value={specs} onChange={(e) => setSpecs(e.target.value)} /></Field>
         <div className="product-buttons wide">
           <button type="button" className="btn" onClick={clear}>Clear</button>
-          {item && <button type="button" className="btn" onClick={() => setOpen(false)}>Cancel</button>}
+          <button type="button" className="btn" onClick={cancel}>Cancel</button>
           <button type="button" className="btn primary" onClick={confirm}><Check aria-hidden="true" />Confirm lens</button>
         </div>
       </div>

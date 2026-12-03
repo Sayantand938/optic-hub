@@ -82,3 +82,10 @@ export const fullName = (p: Pick<Person, 'salutation' | 'name'>) => [p.salutatio
 export const emptyPerson = (): Person => ({
   salutation: '', name: '', gender: '', ageGroup: '', phone: '', altPhone: '', email: '', city: '',
 })
+
+/** Phone numbers are kept as plain digits (and an optional leading +): "98450 00123" becomes "9845000123". */
+export const cleanPhone = (v: string) => v.replace(/(?!^\+)[^0-9]/g, '')
+
+/** Search that ignores case and spaces, so "9900155667" finds "99001 55667" and the other way round. */
+const squash = (v: string) => v.toLowerCase().replace(/[\s-]+/g, '')
+export const matches = (text: string, query: string) => squash(text).includes(squash(query))

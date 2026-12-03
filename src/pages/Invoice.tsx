@@ -211,6 +211,8 @@ export default function Invoice() {
           </tbody>
         </table>
 
+        {/* Totals and the signature print together, never split across pages. */}
+        <div className="inv-end">
         <div className="inv-bottom">
           <p className={'inv-stamp ' + (order.status === 'Cancelled' ? 'void' : t.balance > 0 ? 'due' : 'paid')}>
             {order.status === 'Cancelled' ? 'Cancelled' : t.balance > 0 ? `Balance due ${m(t.balance)}` : 'Paid in full'}
@@ -235,6 +237,7 @@ export default function Invoice() {
             <div className="signatory"><span>For {settings.shopName}</span><b>{settings.owner}</b><small>Authorised signatory</small></div>
           )}
         </footer>
+        </div>
       </article>
     </>
   )

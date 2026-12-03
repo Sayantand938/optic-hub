@@ -1002,3 +1002,38 @@ a.tl-body:focus-visible { outline:2px solid var(--brand); }
 .lens-features { margin:0; color:var(--muted); font-size:13px; line-height:1.4; }
 .lens-price { margin:auto 0 0; padding-top:10px; border-top:1px solid var(--line); font-size:16px; }
 @media (max-width:860px) { .lens-filters { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+/* Several frames and lenses per order */
+.product-add-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.product-add-row .product-add { width:auto; }
+.product-qty { font-family:var(--sans); letter-spacing:0; font-size:12.5px; color:var(--muted); }
+.product-qty b { font-family:var(--mono); color:var(--ink); }
+@media (max-width:420px) { .product-add-row { grid-template-columns:minmax(0,1fr); } }
+.product-picker.is-closed { padding:0; border:0; background:none; }
+.product-picker.is-closed .product-summary { background:var(--surface-2); }
+
+/* A4 print: keep a typical order (up to about 8 lines) on one page; longer ones break between rows */
+@media print {
+  .invoice:not(.receipt):not(.a5) th, .invoice:not(.receipt):not(.a5) td { padding:4px 6px; font-size:12px; }
+  .invoice .inv-spec { font-size:10.5px; margin-top:0; }
+  .invoice .inv-end { break-inside:avoid; }
+  .invoice:not(.receipt):not(.a5) .dial-cell svg { height:26px; width:auto; }
+  .invoice:not(.receipt):not(.a5) .inv-head { padding-bottom:14px; }
+  .invoice:not(.receipt):not(.a5) .inv-parties { padding:10px 0; }
+  .invoice:not(.receipt):not(.a5) .inv-foot { margin-top:18px; }
+  .invoice .inv-items { break-inside:auto; } .invoice .inv-items tr { break-inside:avoid; }
+}
+
+/* "Add new customer" under the customer list, and the quick-add sheet */
+.select-action { display:flex; align-items:center; gap:10px; width:100%; margin-top:6px; padding:12px 14px; border:1px dashed var(--line-strong);
+  border-radius:12px; background:none; color:var(--ink); font:inherit; font-weight:650; text-align:left; cursor:pointer; flex:none; }
+.select-action:hover, .select-action:focus-visible { background:var(--surface-2); }
+.select-action .lucide { width:18px; height:18px; flex:none; color:var(--muted); }
+.select-pop .select-action { width:auto; margin:0 6px 6px; }
+.select-pop.sheet .select-action { margin:4px 16px calc(16px + env(safe-area-inset-bottom)); padding:14px 16px; }
+.quick-add .picker-body { max-height:92dvh; overflow-y:auto; overscroll-behavior:contain; gap:12px; }
+.quick-add .picker-hint { text-align:left; }
+.quick-add .form { padding:0; }
+@media (min-width:721px) { .quick-add { max-width:620px; margin:auto; border-radius:20px; } }
+.quick-add .picker-actions { position:sticky; bottom:calc(-20px - env(safe-area-inset-bottom)); margin:0 -20px calc(-20px - env(safe-area-inset-bottom));
+  padding:12px 20px calc(16px + env(safe-area-inset-bottom)); background:var(--surface); border-top:1px solid var(--line); z-index:1; }

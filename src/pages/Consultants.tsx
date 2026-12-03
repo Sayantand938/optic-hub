@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { IndianRupee, Mail, MapPin, Pencil, Phone, PhoneForwarded, ReceiptText, Stethoscope, Trash2, UserPlus, Wallet } from 'lucide-react'
 import { useStore } from '../store'
 import { Avatar, Empty, KebabMenu, PageHeader, profileLine, Search } from '../components'
-import { fullName, money, totals } from '../utils'
+import { fullName, matches, money, totals } from '../utils'
 import { DAYS, type Consultant } from '../types'
 
 export default function Consultants() {
@@ -12,7 +12,7 @@ export default function Consultants() {
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const q = query.trim().toLowerCase()
-  const rows = data.consultants.filter((c) => [fullName(c), c.role, c.phone, c.altPhone, c.email, c.city].some((v) => v.toLowerCase().includes(q)))
+  const rows = data.consultants.filter((c) => [fullName(c), c.role, c.phone, c.altPhone, c.email, c.city].some((v) => matches(v, q)))
 
   function remove(c: Consultant) {
     if (data.orders.some((o) => o.consultantId === c.id)) return alert(`${fullName(c)} is linked to orders. Mark them inactive instead.`)

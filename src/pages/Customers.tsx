@@ -3,7 +3,7 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { ChevronRight, UserPlus, Users } from 'lucide-react'
 import { useStore } from '../store'
 import { Avatar, Empty, PageHeader, Search } from '../components'
-import { formatDate, fullName, isoDate } from '../utils'
+import { formatDate, fullName, isoDate, matches } from '../utils'
 
 const PAGE = 24
 
@@ -13,7 +13,7 @@ export default function Customers() {
   const [limit, setLimit] = useState(PAGE)
   const [params] = useSearchParams()
   const q = query.trim().toLowerCase()
-  const rows = data.customers.filter((c) => [c.name, c.phone, c.altPhone, c.email, c.city].some((v) => v.toLowerCase().includes(q)))
+  const rows = data.customers.filter((c) => [c.name, c.phone, c.altPhone, c.email, c.city].some((v) => matches(v, q)))
 
   if (params.get('new')) return <Navigate to="/customers/new" replace />
 

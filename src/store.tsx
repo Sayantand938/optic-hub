@@ -1,7 +1,7 @@
 import { DEFAULT_LENSES } from './lensCatalogue'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { AGE_GROUPS, GENDERS, SALUTATIONS, type Consultant, type Customer, type Data, type LensProduct, type Person, type Prescription, type Staff } from './types'
-import { emptyEye, emptyLens, emptyPrescription } from './utils'
+import { cleanPhone, emptyEye, emptyLens, emptyPrescription } from './utils'
 import { seed } from './seed'
 
 const KEY = 'optical-shop-data-v1'
@@ -26,7 +26,7 @@ function person(p: any): Person {
   const city = typeof p.city === 'string' ? p.city : String(p.address ?? '').split(',').pop()!.trim()
   return {
     salutation, name, gender: oneOf(GENDERS, p.gender), ageGroup: oneOf(AGE_GROUPS, p.ageGroup),
-    phone: String(p.phone ?? ''), altPhone: String(p.altPhone ?? ''), email: String(p.email ?? ''), city,
+    phone: cleanPhone(String(p.phone ?? '')), altPhone: cleanPhone(String(p.altPhone ?? '')), email: String(p.email ?? ''), city,
   }
 }
 
@@ -55,8 +55,8 @@ export function normalize(d: Data): Data {
   return {
     ...d,
     // Shops saved before branch, alternative phone and owner existed get them empty.
-    settings: { ...withoutTax(d.settings), branch: str(d.settings.branch), altPhone: str(d.settings.altPhone), owner: str(d.settings.owner),
-      email: str(d.settings.email), gstin: str(d.settings.gstin), address: str(d.settings.address), phone: str(d.settings.phone) },
+    settings: { ...withoutTax(d.settings), branch: str(d.settings.branch), altPhone: cleanPhone(str(d.settings.altPhone)), owner: str(d.settings.owner),
+      email: str(d.settings.email), gstin: str(d.settings.gstin), address: str(d.settings.address), phone: cleanPhone(str(d.settings.phone)) },
     customers: d.customers.map((c: any): Customer => ({
       id: c.id, createdAt: c.createdAt ?? '', prescription: prescription(c.prescription), notes: c.notes ?? '', ...person(c),
     })),
@@ -82,7 +82,7 @@ function load(): Data {
     const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null')
     if (isData(saved)) return normalize(saved)
   } catch { /* unreadable storage: fall back to sample data */ }
-  return seed()
+  return normalize(seed())
 }
 
 interface Store { data: Data; setData: (fn: (d: Data) => Data) => void; saveError: boolean }

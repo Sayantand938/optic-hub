@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { ChevronRight, FilePen, Glasses, Pencil, Phone, Plus, Printer, ReceiptText, Trash2 } from 'lucide-react'
 import { useStore } from '../store'
 import { Avatar, Chips, Empty, KebabMenu, PageHeader, Search, STATUS_ICONS, statusClass } from '../components'
-import { formatDate, fullName, isoDate, money, totals } from '../utils'
+import { formatDate, fullName, isoDate, matches, money, totals } from '../utils'
 import { ORDER_STATUSES, type Order, type OrderStatus } from '../types'
 
 const PAGE = 24
@@ -22,7 +22,7 @@ export default function Orders() {
   const q = query.trim().toLowerCase()
   const rows = data.orders
     .filter((o) => !status || o.status === status)
-    .filter((o) => `no. ${o.shopNo} #${o.number} ${customer(o.customerId)?.name} ${customer(o.customerId)?.phone} ${customer(o.customerId)?.altPhone}`.toLowerCase().includes(q))
+    .filter((o) => matches(`no. ${o.shopNo} #${o.number} ${customer(o.customerId)?.name} ${customer(o.customerId)?.phone} ${customer(o.customerId)?.altPhone}`, q))
     .sort((a, b) => b.shopNo - a.shopNo || b.number - a.number)
 
   function remove(o: Order) {

@@ -5,7 +5,7 @@ import { Choice, Field, FormSection, PageHeader, PHONE } from '../components'
 import { Select } from '../Select'
 import { ACCENTS, useTheme } from '../theme'
 import { seed } from '../seed'
-import { isoDate } from '../utils'
+import { cleanPhone, isoDate } from '../utils'
 import type { Settings as S } from '../types'
 
 export default function Settings() {
@@ -65,8 +65,8 @@ export default function Settings() {
           <Field label="Shop name *"><input required value={form.shopName} onChange={(e) => set({ shopName: e.target.value })} /></Field>
           <Field label="Branch name"><input value={form.branch} placeholder="e.g. Indiranagar" onChange={(e) => set({ branch: e.target.value })} /></Field>
           <Field label="Address" wide><textarea rows={2} value={form.address} onChange={(e) => set({ address: e.target.value })} /></Field>
-          <Field label="Phone number"><input {...PHONE} value={form.phone} onChange={(e) => set({ phone: e.target.value })} /></Field>
-          <Field label="Alternative phone number"><input {...PHONE} value={form.altPhone} onChange={(e) => set({ altPhone: e.target.value })} /></Field>
+          <Field label="Phone number"><input {...PHONE} value={form.phone} onChange={(e) => set({ phone: cleanPhone(e.target.value) })} /></Field>
+          <Field label="Alternative phone number"><input {...PHONE} value={form.altPhone} onChange={(e) => set({ altPhone: cleanPhone(e.target.value) })} /></Field>
           <Field label="GST number (GSTIN)">
             <input value={form.gstin} maxLength={15} autoCapitalize="characters" spellCheck={false} placeholder="15 characters, e.g. 29ABCDE1234F1Z5"
               pattern="[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]" title="15 characters: 2-digit state code, PAN, entity number, Z, check character"

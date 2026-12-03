@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { BadgeIndianRupee, CalendarDays, Contact, Mail, MapPin, NotebookPen, Pencil, Phone, PhoneForwarded, Trash2, UserPlus } from 'lucide-react'
 import { useStore } from '../store'
 import { Avatar, Empty, KebabMenu, PageHeader, profileLine, Search } from '../components'
-import { formatDate, fullName, money } from '../utils'
+import { formatDate, fullName, matches, money } from '../utils'
 import type { Staff } from '../types'
 
 /** /staff — everyone who works at the shop, with their salary. */
@@ -13,7 +13,7 @@ export default function StaffList() {
   const [query, setQuery] = useState('')
   const q = query.trim().toLowerCase()
   const cur = data.settings.currency
-  const rows = data.staff.filter((s) => [fullName(s), s.designation, s.phone, s.altPhone, s.email, s.city].some((v) => v.toLowerCase().includes(q)))
+  const rows = data.staff.filter((s) => [fullName(s), s.designation, s.phone, s.altPhone, s.email, s.city].some((v) => matches(v, q)))
   const working = data.staff.filter((s) => s.active)
   const payroll = working.reduce((sum, s) => sum + s.salary, 0)
 

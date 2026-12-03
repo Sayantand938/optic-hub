@@ -43,6 +43,8 @@ export interface FrameSpec { model: string; gender: string; material: string; si
 /** One line on the bill. A frame or lens picked from the product pickers also carries its MRP and a spec line. */
 export interface OrderItem {
   description: string; qty: number; price: number
+  /** Set on frame and lens lines so their editors keep their place when lines are added or removed. */
+  id?: string
   kind?: 'frame' | 'lens'; mrp?: number; specs?: string
   frame?: FrameSpec; lensId?: string
 }

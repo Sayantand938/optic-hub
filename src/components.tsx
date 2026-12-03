@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
-import { hueOf, initials, nearSph, pdTotal } from './utils'
+import { cleanPhone, hueOf, initials, nearSph, pdTotal } from './utils'
 import { RxPicker, type RxKind } from './RxPicker'
 import { Select } from './Select'
 import { ArrowLeft, Ban, CircleCheck, SearchX, Clock, Eye as Eye_, FlaskConical, EllipsisVertical, Pill, Ruler, PackageCheck, Search as SearchIcon, X, type LucideIcon } from 'lucide-react'
@@ -197,7 +197,7 @@ export function Choice<T extends string>({ label, name, value, options, onChange
   )
 }
 
-export const PHONE = { type: 'tel', inputMode: 'tel', pattern: '\\+?[0-9 \\-]{7,}', title: 'Use digits, with spaces or dashes if you like, and an optional + at the start' } as const
+export const PHONE = { type: 'tel', inputMode: 'tel', pattern: '\\+?[0-9]{7,15}', title: 'Use 7 to 15 digits, with an optional + at the start' } as const
 
 /** Contact details shared by the customer and consultant forms. */
 export function PersonFields({ value, onChange, idPrefix }: { value: Person; onChange: (patch: Partial<Person>) => void; idPrefix: string }) {
@@ -212,8 +212,8 @@ export function PersonFields({ value, onChange, idPrefix }: { value: Person; onC
       </div>
       <Choice label="Gender *" name={idPrefix + '-gender'} required value={value.gender} options={GENDERS} onChange={(gender) => onChange({ gender })} />
       <Choice label="Age group *" name={idPrefix + '-age'} required value={value.ageGroup} options={AGE_GROUPS} onChange={(ageGroup) => onChange({ ageGroup })} />
-      <Field label="Phone number *"><input required {...PHONE} value={value.phone} onChange={(e) => onChange({ phone: e.target.value })} /></Field>
-      <Field label="Alternative phone number *"><input required {...PHONE} value={value.altPhone} onChange={(e) => onChange({ altPhone: e.target.value })} /></Field>
+      <Field label="Phone number *"><input required {...PHONE} value={value.phone} onChange={(e) => onChange({ phone: cleanPhone(e.target.value) })} /></Field>
+      <Field label="Alternative phone number (optional)"><input {...PHONE} value={value.altPhone} onChange={(e) => onChange({ altPhone: cleanPhone(e.target.value) })} /></Field>
       <Field label="Email (optional)"><input type="email" value={value.email} onChange={(e) => onChange({ email: e.target.value })} /></Field>
       <Field label="City (optional)"><input autoComplete="address-level2" value={value.city} onChange={(e) => onChange({ city: e.target.value })} /></Field>
     </>
