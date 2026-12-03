@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
-import { Glasses, Pencil, Phone, Plus, Printer, ReceiptText, Trash2 } from 'lucide-react'
+import { ChevronRight, FilePen, Glasses, Pencil, Phone, Plus, Printer, ReceiptText, Trash2 } from 'lucide-react'
 import { useStore } from '../store'
 import { Avatar, Chips, Empty, KebabMenu, PageHeader, Search, STATUS_ICONS, statusClass } from '../components'
 import { formatDate, fullName, isoDate, money, totals } from '../utils'
@@ -13,7 +13,7 @@ export default function Orders() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
-  const [status, setStatus] = useState<OrderStatus | ''>('')
+  const [status, setStatus] = useState<OrderStatus | ''>(() => ORDER_STATUSES.find((s) => s === params.get('status')) ?? '')
   const [limit, setLimit] = useState(PAGE)
   const today = isoDate()
   const cur = data.settings.currency
@@ -29,6 +29,12 @@ export default function Orders() {
     if (confirm(`Delete order #${o.number}?`)) setData((d) => ({ ...d, orders: d.orders.filter((x) => x.id !== o.id) }))
   }
 
+  function discard(id: string) {
+    if (confirm('Discard this draft order?')) setData((d) => ({ ...d, drafts: d.drafts.filter((x) => x.id !== id) }))
+  }
+  const edited = (iso: string) => iso
+    ? new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso)) : ''
+
   if (params.get('new')) return <Navigate to="/orders/new" replace />
 
   return (
@@ -37,6 +43,32 @@ export default function Orders() {
         subtitle={`${money(data.orders.reduce((s, o) => s + totals(o).balance, 0), cur)} still to collect across ${data.orders.length} orders`}>
         <Link className="btn primary" to="/orders/new"><Plus aria-hidden="true" />New order</Link>
       </PageHeader>
+      {data.drafts.length > 0 && (
+        <section className="drafts" aria-labelledby="drafts-title">
+          <h2 id="drafts-title"><FilePen aria-hidden="true" />Drafts <span className="chip-count">{data.drafts.length}</span></h2>
+          <ul className="draft-list">
+            {[...data.drafts].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map((d) => {
+              const c = customer(d.customerId)
+              const items = d.items.map((i) => i.description).filter(Boolean).join(', ')
+              return (
+                <li key={d.id} className="panel draft">
+                  <Link to={`/orders/new?draft=${d.id}`} className="draft-link">
+                    <span className="draft-text">
+                      <b>{c ? fullName(c) : 'No customer yet'}</b>
+                      <small>{items || 'No items yet'}{d.updatedAt && `, edited ${edited(d.updatedAt)}`}</small>
+                    </span>
+                    <span className="draft-resume">Resume<ChevronRight aria-hidden="true" /></span>
+                  </Link>
+                  <KebabMenu label="Draft actions" items={[
+                    { label: 'Resume', icon: FilePen, onSelect: () => navigate(`/orders/new?draft=${d.id}`) },
+                    { label: 'Discard', icon: Trash2, danger: true, onSelect: () => discard(d.id) },
+                  ]} />
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
       <div className="toolbar">
         <Search placeholder="Search by order number, customer name or phone" value={query} onChange={(v) => { setQuery(v); setLimit(PAGE) }} />
         <Chips label="Filter by status" value={status} onChange={(v) => { setStatus(v); setLimit(PAGE) }} options={[

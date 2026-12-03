@@ -16,6 +16,7 @@ export function PageHeader({ title, icon: Icon, subtitle, children }: { title: s
     <header className="page-header">
       <div className="page-title">
         <span className="page-icon" aria-hidden="true"><Icon /></span>
+        <Link to="/" className="icon-btn back-btn home-btn" aria-label="Back to home" title="Home"><ArrowLeft aria-hidden="true" /></Link>
         <div><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>
       </div>
       {children && <div className="actions">{children}</div>}

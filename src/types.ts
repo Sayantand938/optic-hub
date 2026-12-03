@@ -51,6 +51,15 @@ export interface Settings {
   currency: string; taxRate: number; deliveryDays: number
 }
 
+/** Shop staff: the same personal details as a customer, plus their job and salary. salary is per month. */
+export interface Staff extends Person {
+  id: string; designation: string; salary: number; joinedOn: string; active: boolean; notes: string
+}
+export const DESIGNATIONS = ['Optician', 'Sales associate', 'Lens fitter', 'Receptionist', 'Accountant', 'Helper']
+
+/** A new order that was left before it was saved. It gets its real number when it is saved as an order. */
+export interface Draft extends Order { updatedAt: string }
+
 export interface Data {
-  customers: Customer[]; consultants: Consultant[]; orders: Order[]; settings: Settings
+  customers: Customer[]; consultants: Consultant[]; staff: Staff[]; orders: Order[]; drafts: Draft[]; settings: Settings
 }

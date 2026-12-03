@@ -7,7 +7,7 @@ import {
 import { upsert, useStore } from '../store'
 import { Avatar, Chips, PageHeader, STATUS_ICONS, statusClass } from '../components'
 import { AreaChart, BarList, CountUp, Donut, Sparkline, type Point } from '../charts'
-import { compactMoney, formatDate, fullName, greeting, isoDate, shortDay, totals } from '../utils'
+import { compactMoney, formatDate, fullName, isoDate, shortDay, totals } from '../utils'
 import { ORDER_STATUSES, type Order, type OrderStatus } from '../types'
 
 const STAGES: { status: OrderStatus; title: string; next?: OrderStatus; action?: string }[] = [
@@ -103,7 +103,7 @@ export default function Dashboard() {
 
   return (
     <>
-      <PageHeader title={greeting()} icon={LayoutDashboard}
+      <PageHeader title="Dashboard" icon={LayoutDashboard}
         subtitle={new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}>
         <Link className="btn primary" to="/orders/new"><Plus aria-hidden="true" />New order</Link>
       </PageHeader>

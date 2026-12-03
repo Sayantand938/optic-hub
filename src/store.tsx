@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { AGE_GROUPS, GENDERS, SALUTATIONS, type Consultant, type Customer, type Data, type Person, type Prescription } from './types'
+import { AGE_GROUPS, GENDERS, SALUTATIONS, type Consultant, type Customer, type Data, type Person, type Prescription, type Staff } from './types'
 import { emptyEye, emptyLens, emptyPrescription } from './utils'
 import { seed } from './seed'
 
@@ -49,6 +49,12 @@ export function normalize(d: Data): Data {
       id: c.id, createdAt: c.createdAt ?? '', prescription: prescription(c.prescription), notes: c.notes ?? '', ...person(c),
     })),
     orders: d.orders.map((o: any) => ({ ...o, prescription: prescription(o.prescription) })),
+    drafts: (Array.isArray(d.drafts) ? d.drafts : []).map((o: any) => ({ ...o, prescription: prescription(o.prescription), updatedAt: str(o.updatedAt) })),
+    // Saved before staff existed: start with none.
+    staff: (Array.isArray(d.staff) ? d.staff : []).map((s: any): Staff => ({
+      id: s.id, ...person(s), designation: str(s.designation), salary: Number(s.salary) || 0, joinedOn: str(s.joinedOn),
+      active: s.active ?? true, notes: str(s.notes),
+    })),
     consultants: d.consultants.map((c: any): Consultant => ({
       id: c.id, ...person(c),
       role: c.role === 'Ophthalmologist' || c.specialization === 'Ophthalmologist' ? 'Ophthalmologist' : 'Optometrist',

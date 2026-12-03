@@ -1,28 +1,41 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ClipboardList, Eye, IndianRupee, NotebookPen, Plus, Save, ShoppingBag, Wallet, X } from 'lucide-react'
+import { ClipboardList, Eye, FilePen, IndianRupee, NotebookPen, Plus, Save, ShoppingBag, Trash2, Wallet, X } from 'lucide-react'
 import { upsert, useStore } from '../store'
-import { Field, FormSection, IconButton, NotFound, RxFields, SubPageHeader, useGoBack } from '../components'
+import { Field, FormSection, IconButton, KebabMenu, NotFound, RxFields, SubPageHeader, useGoBack } from '../components'
 import { emptyPrescription, fullName, isoDate, money, totals, uid } from '../utils'
 import { ORDER_STATUSES, type Data, type Order, type OrderItem, type OrderStatus } from '../types'
 
+const nextNumber = (data: Data) => Math.max(1000, ...data.orders.map((o) => o.number)) + 1
+
 const blank = (data: Data, customerId = ''): Order => ({
-  id: uid(), number: Math.max(1000, ...data.orders.map((o) => o.number)) + 1,
+  id: uid(), number: nextNumber(data),
   customerId, consultantId: '', date: isoDate(), dueDate: isoDate(data.settings.deliveryDays),
   items: [{ description: '', qty: 1, price: 0 }], discount: 0, taxRate: data.settings.taxRate,
   advance: 0, status: 'Pending', notes: '',
   prescription: structuredClone(data.customers.find((c) => c.id === customerId)?.prescription ?? emptyPrescription()),
 })
 
-/** /orders/new (optionally ?customer=<id>) and /orders/:id/edit */
+/** Worth keeping as a draft once a customer is picked or anything is typed into the items. */
+const started = (o: Order) => !!o.customerId || o.items.some((i) => i.description.trim() || i.price) || !!o.notes.trim()
+
+/** /orders/new (optionally ?customer=<id> or ?draft=<id>) and /orders/:id/edit.
+ *  A new order is kept as a draft while it is being filled in, so leaving the page never loses it. */
 export default function OrderForm() {
   const { id } = useParams()
   const [params] = useSearchParams()
   const { data, setData } = useStore()
   const goBack = useGoBack('/orders')
   const existing = id ? data.orders.find((o) => o.id === id) : undefined
+  const draftId = params.get('draft')
   const [o, setO] = useState<Order | null>(() => {
     if (id) return existing ? structuredClone(existing) : null
+    if (draftId) {
+      const d = data.drafts.find((x) => x.id === draftId)
+      if (!d) return null
+      const { updatedAt: _, ...order } = structuredClone(d)
+      return { ...order, number: nextNumber(data) }
+    }
     const pre = params.get('customer') ?? ''
     return blank(data, data.customers.some((c) => c.id === pre) ? pre : '')
   })
@@ -30,7 +43,18 @@ export default function OrderForm() {
   const cur = data.settings.currency
   const customer = (cid: string) => data.customers.find((c) => c.id === cid)
 
-  if (!o) return <><SubPageHeader title="Order not found" {...back} /><NotFound what="order" {...back} /></>
+  // Keep a new order as a draft while it is being filled in.
+  const done = useRef(false)
+  useEffect(() => {
+    if (existing || !o || !started(o)) return
+    const t = window.setTimeout(() => {
+      if (done.current) return
+      setData((d) => ({ ...d, drafts: upsert(d.drafts, { ...o, updatedAt: new Date().toISOString() }) }))
+    }, 400)
+    return () => window.clearTimeout(t)
+  }, [o, existing, setData])
+
+  if (!o) return <><SubPageHeader title={draftId ? 'Draft not found' : 'Order not found'} {...back} /><NotFound what={draftId ? 'draft' : 'order'} {...back} /></>
   const set = (patch: Partial<Order>) => setO((x) => x && { ...x, ...patch })
   const setItem = (i: number, patch: Partial<OrderItem>) => set({ items: o.items.map((it, n) => (n === i ? { ...it, ...patch } : it)) })
   const sum = totals(o)
@@ -44,19 +68,41 @@ export default function OrderForm() {
   function save(e: FormEvent) {
     e.preventDefault()
     if (!o) return
+    done.current = true
     const rx = structuredClone(o.prescription)
     setData((d) => ({
       ...d,
-      orders: upsert(d.orders, o),
+      // A finished draft takes the next free number now, in case other orders were saved meanwhile.
+      orders: upsert(d.orders, existing ? o : { ...o, number: nextNumber(d) }),
+      drafts: d.drafts.filter((x) => x.id !== o.id),
       customers: latest ? d.customers.map((c) => (c.id === o.customerId ? { ...c, prescription: rx } : c)) : d.customers,
     }))
     goBack()
   }
 
+  function keepDraft() {
+    if (!o) return
+    done.current = true
+    if (started(o)) setData((d) => ({ ...d, drafts: upsert(d.drafts, { ...o, updatedAt: new Date().toISOString() }) }))
+    goBack()
+  }
+
+  function discard() {
+    if (!o || !confirm('Discard this draft order?')) return
+    done.current = true
+    setData((d) => ({ ...d, drafts: d.drafts.filter((x) => x.id !== o.id) }))
+    goBack()
+  }
+
+  const isDraft = !existing && data.drafts.some((x) => x.id === o.id)
+
   return (
     <>
       <SubPageHeader title={existing ? `Edit order #${o.number}` : `New order #${o.number}`}
-        subtitle={existing && customer(existing.customerId) && fullName(customer(existing.customerId)!)} {...back} />
+        subtitle={existing ? customer(existing.customerId) && fullName(customer(existing.customerId)!)
+          : isDraft ? 'Draft saved automatically. Leave any time and finish it later.' : undefined} {...back}>
+        {isDraft && <KebabMenu label="Draft actions" items={[{ label: 'Discard draft', icon: Trash2, danger: true, onSelect: discard }]} />}
+      </SubPageHeader>
       <form className="page-form" onSubmit={save}>
         <FormSection title="Order" icon={ClipboardList}>
           {data.customers.length === 0 && (
@@ -130,7 +176,9 @@ export default function OrderForm() {
         </FormSection>
 
         <div className="form-actions page-actions">
-          <button type="button" className="btn" onClick={goBack}>Cancel</button>
+          {existing
+            ? <button type="button" className="btn" onClick={goBack}>Cancel</button>
+            : <button type="button" className="btn" onClick={keepDraft}><FilePen aria-hidden="true" />Save draft</button>}
           <button className="btn primary"><Save aria-hidden="true" />Save order</button>
         </div>
       </form>

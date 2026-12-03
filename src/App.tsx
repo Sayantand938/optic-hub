@@ -1,10 +1,12 @@
 import { useEffect } from 'react'
-import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { LayoutDashboard, Moon, ReceiptText, Settings as Cog, Stethoscope, Sun, TriangleAlert, Users } from 'lucide-react'
+import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { BookOpenText, Contact, House, LayoutDashboard, Moon, ReceiptText, Settings as Cog, Stethoscope, Sun, TriangleAlert, Users } from 'lucide-react'
 import { useStore } from './store'
 import { useTheme } from './theme'
 import { isoDate } from './utils'
+import Home from './pages/Home'
 import Dashboard from './pages/Dashboard'
+import OrderBook from './pages/OrderBook'
 import Customers from './pages/Customers'
 import Orders from './pages/Orders'
 import Consultants from './pages/Consultants'
@@ -14,10 +16,13 @@ import CustomerForm from './pages/CustomerForm'
 import ConsultantForm from './pages/ConsultantForm'
 import OrderForm from './pages/OrderForm'
 import Invoice from './pages/Invoice'
+import StaffList from './pages/StaffList'
+import StaffForm from './pages/StaffForm'
 
 const links = [
-  ['/', 'Dashboard', LayoutDashboard], ['/orders', 'Orders', ReceiptText], ['/customers', 'Customers', Users],
-  ['/consultants', 'Consultants', Stethoscope], ['/settings', 'Settings', Cog],
+  ['/', 'Home', House], ['/dashboard', 'Dashboard', LayoutDashboard], ['/orders', 'Orders', ReceiptText],
+  ['/order-book', 'Order book', BookOpenText], ['/customers', 'Customers', Users],
+  ['/consultants', 'Consultants', Stethoscope], ['/staff', 'Staff', Contact], ['/settings', 'Settings', Cog],
 ] as const
 
 /** Spectacles mark: the frame draws itself in, the lenses catch a glint. */
@@ -56,8 +61,10 @@ export default function App() {
     <div className="layout">
       <aside className="sidebar">
         <div className="brand">
-          <Logo />
-          <div><b>{data.settings.shopName}</b><small>{data.settings.branch || 'Optical shop manager'}</small></div>
+          <Link to="/" className="brand-link" aria-label={`${data.settings.shopName}, home`}>
+            <Logo />
+            <div><b>{data.settings.shopName}</b><small>{data.settings.branch || 'Optical shop manager'}</small></div>
+          </Link>
           {themeButton}
         </div>
         <nav aria-label="Main">
@@ -82,7 +89,9 @@ export default function App() {
         {saveError && <p className="notice warn"><TriangleAlert aria-hidden="true" />Changes could not be saved in this browser. Export a backup from Settings.</p>}
         <div className="page" key={location.pathname + location.search}>
           <Routes location={location}>
-            <Route path="/" element={<Dashboard />} />
+            <Route path="/" element={<Home />} />
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/order-book" element={<OrderBook />} />
             <Route path="/customers" element={<Customers />} />
             <Route path="/customers/new" element={<CustomerForm />} />
             <Route path="/customers/:id" element={<CustomerView />} />
@@ -94,6 +103,9 @@ export default function App() {
             <Route path="/consultants" element={<Consultants />} />
             <Route path="/consultants/new" element={<ConsultantForm />} />
             <Route path="/consultants/:id/edit" element={<ConsultantForm />} />
+            <Route path="/staff" element={<StaffList />} />
+            <Route path="/staff/new" element={<StaffForm />} />
+            <Route path="/staff/:id/edit" element={<StaffForm />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

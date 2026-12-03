@@ -63,6 +63,13 @@ export function seed(): Data {
       role: 'Optometrist', fee: 200, days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], active: true },
   ]
 
+  const staff: Data['staff'] = [
+    { id: 's1', salutation: 'Mr.', name: 'Suresh Kumar', gender: 'Male', ageGroup: '31–45', phone: '98450 33210', altPhone: '', email: '', city: 'Bengaluru',
+      designation: 'Optician', salary: 28000, joinedOn: '2023-06-01', active: true, notes: '' },
+    { id: 's2', salutation: 'Ms.', name: 'Nisha Pillai', gender: 'Female', ageGroup: '18–30', phone: '98450 44321', altPhone: '98450 44322', email: 'nisha@example.com', city: 'Bengaluru',
+      designation: 'Sales associate', salary: 18000, joinedOn: '2025-02-10', active: true, notes: 'Off on Sundays' },
+  ]
+
   const statusFor = (offset: number): OrderStatus => {
     const r = rand()
     if (offset <= -10) return r < 0.93 ? 'Delivered' : 'Cancelled'
@@ -97,7 +104,9 @@ export function seed(): Data {
   return {
     customers,
     consultants,
+    staff,
     orders,
+    drafts: [],
     settings: {
       shopName: 'ClearView Opticals', branch: 'Indiranagar', owner: 'Rakesh Menon',
       phone: '080 4000 1234', altPhone: '98450 00123', email: 'hello@clearview.example',
