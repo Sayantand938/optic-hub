@@ -25,7 +25,7 @@ function rangeTitle(from: string, to: string) {
  * /order-book?from=YYYY-MM-DD&to=YYYY-MM-DD&by=… — every order in a range of days, grouped by day.
  */
 export default function OrderBook() {
-  const { data } = useStore()
+  const { data, index } = useStore()
   const [params, setParams] = useSearchParams()
   const today = isoDate()
   const date = DAY.test(params.get('date') ?? '') ? params.get('date')! : today
@@ -64,7 +64,7 @@ export default function OrderBook() {
     const t = totals(o)
     return { total: s.total + t.total, paid: s.paid + Math.min(t.paid, t.total), balance: s.balance + t.balance }
   }, { total: 0, paid: 0, balance: 0 })
-  const customer = (id: string) => data.customers.find((c) => c.id === id)
+  const customer = index.customer
 
   return (
     <>

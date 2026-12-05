@@ -49,19 +49,19 @@ function RxDetails({ rx }: { rx: Prescription }) {
 /** /customers/:id — read-only view of one customer with their order history. */
 export default function CustomerView() {
   const { id } = useParams()
-  const { data } = useStore()
+  const { data, index } = useStore()
   const navigate = useNavigate()
   const c = data.customers.find((x) => x.id === id)
   const back = { back: '/customers', backLabel: 'Back to customers' }
   if (!c) return <><SubPageHeader title="Customer not found" {...back} /><NotFound what="customer" {...back} /></>
 
   const cur = data.settings.currency
-  const orders = data.orders.filter((o) => o.customerId === c.id).sort((a, b) => b.date.localeCompare(a.date) || b.number - a.number)
+  const orders = index.ordersOf(c.id)
   const live = orders.filter((o) => o.status !== 'Cancelled')
   const spent = live.reduce((s, o) => s + totals(o).total, 0)
   const due = live.reduce((s, o) => s + totals(o).balance, 0)
-  const consultant = (cid: string) => data.consultants.find((d) => d.id === cid)
-  const upcoming = data.appointments.filter((a) => a.customerId === c.id && a.status === 'Booked' && a.date >= isoDate())
+  const consultant = index.consultant
+  const upcoming = index.appointmentsOf(c.id).filter((a) => a.status === 'Booked' && a.date >= isoDate())
     .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
 
   async function remove() {

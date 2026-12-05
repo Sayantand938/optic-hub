@@ -60,6 +60,9 @@ export default function App() {
   const today = isoDate()
   const atLab = data.orders.filter((o) => o.status === 'In Lab').length
   const ready = data.orders.filter((o) => o.status === 'Ready').length
+  const bookedToday = data.appointments.filter((a) => a.date === today && a.status === 'Booked').length
+  // Counts on the sidebar: orders ready for pickup, and today's appointments still to come.
+  const badges: Record<string, number> = { '/orders': ready, '/appointments': bookedToday }
 
   useEffect(() => { window.scrollTo({ top: 0 }) }, [location.pathname])
   // Shortcuts: Ctrl/⌘+N new order, Ctrl/⌘+K or / search this page, Ctrl/⌘+, settings, Alt+1…9 the sections.
@@ -110,6 +113,7 @@ export default function App() {
           {links.map(([to, label, Icon], i) => (
             <NavLink key={to} to={to} end={to === '/'} title={i < 9 ? `${label} (Alt+${i + 1})` : `${label} (Ctrl+,)`}>
               <span className="nav-icon"><Icon aria-hidden="true" />
+                {badges[to] ? <span className="nav-badge" aria-label={`${badges[to]} waiting`}>{badges[to]}</span> : null}
               </span>
               <span>{label}</span>
             </NavLink>

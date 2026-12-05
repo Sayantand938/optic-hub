@@ -24,7 +24,18 @@ export const nextShopNo = (orders: { shopNo: number }[]) => Math.max(0, ...order
 /** Total received so far, across all payments. */
 export const paidOf = (o: Pick<Order, 'payments'>) => round(o.payments.reduce((s, p) => s + (p.amount || 0), 0))
 
-export function totals(o: Pick<Order, 'items' | 'discount' | 'taxRate' | 'payments' | 'status'>) {
+type Totals = { subtotal: number; tax: number; total: number; paid: number; balance: number }
+/** Stored orders are frozen, so their totals never change: worked out once per order object. */
+const totalsCache = new WeakMap<object, Totals>()
+
+export function totals(o: Pick<Order, 'items' | 'discount' | 'taxRate' | 'payments' | 'status'>): Totals {
+  if (!Object.isFrozen(o)) return computeTotals(o)
+  let t = totalsCache.get(o)
+  if (!t) totalsCache.set(o, (t = computeTotals(o)))
+  return t
+}
+
+function computeTotals(o: Pick<Order, 'items' | 'discount' | 'taxRate' | 'payments' | 'status'>): Totals {
   const subtotal = round(o.items.reduce((s, i) => s + i.qty * i.price, 0))
   const taxable = Math.max(0, subtotal - o.discount)
   const tax = round((taxable * o.taxRate) / 100)

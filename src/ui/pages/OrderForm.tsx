@@ -42,7 +42,7 @@ export default function OrderForm() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const loc = useLocation()
-  const { data } = useStore()
+  const { data, index } = useStore()
   const existing = id ? data.orders.find((o) => o.id === id) : undefined
   const draftId = params.get('draft')
   // The order being filled in: a copy of a saved order, or one the core numbers (new, or a reopened draft).
@@ -95,7 +95,7 @@ export default function OrderForm() {
   const topRef = useRef<HTMLDivElement>(null)
   const back = { back: '/orders', backLabel: 'Back to orders' }
   const cur = data.settings.currency
-  const customer = (cid: string) => data.customers.find((c) => c.id === cid)
+  const customer = index.customer
 
   // Keep a new order as a draft while it is being filled in.
   const done = useRef(false)
@@ -418,7 +418,7 @@ export default function OrderForm() {
           <dl className="review-list">
             <div><dt>Customer</dt><dd>{customer(o.customerId) ? fullName(customer(o.customerId)!) : '–'}<small>{customer(o.customerId)?.phone}</small></dd>
               <button type="button" className="btn small" onClick={() => goTo(0)}>Change</button></div>
-            <div><dt>Order</dt><dd>No. {o.shopNo}, {formatDate(o.date)}<small>{o.status}{o.deliveredOn && `, delivered ${formatDate(o.deliveredOn)}`}{o.consultantId && `, eyes tested by ${fullName(data.consultants.find((c) => c.id === o.consultantId) ?? { salutation: '', name: '–' })}`}</small></dd>
+            <div><dt>Order</dt><dd>No. {o.shopNo}, {formatDate(o.date)}<small>{o.status}{o.deliveredOn && `, delivered ${formatDate(o.deliveredOn)}`}{o.consultantId && `, eyes tested by ${fullName(index.consultant(o.consultantId) ?? { salutation: '', name: '–' })}`}</small></dd>
               <button type="button" className="btn small" onClick={() => goTo(0)}>Change</button></div>
             <div className="review-rx"><dt>Prescription</dt><dd><RxPreview rx={o.prescription} /></dd>
               <button type="button" className="btn small" onClick={() => goTo(1)}>Change</button></div>

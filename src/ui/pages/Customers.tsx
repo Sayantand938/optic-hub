@@ -1,19 +1,19 @@
-import { useState } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { ChevronRight, UserPlus, Users } from 'lucide-react'
 import { useStore } from '../store'
-import { Avatar, Empty, PageHeader, Search } from '../components'
+import { Avatar, Empty, PageHeader, Search, ShowMore } from '../components'
 import { formatDate, fullName, isoDate, matches } from '../../utils'
 
 const PAGE = 24
 
 export default function Customers() {
-  const { data } = useStore()
+  const { data, index } = useStore()
   const [query, setQuery] = useState('')
   const [limit, setLimit] = useState(PAGE)
   const [params] = useSearchParams()
-  const q = query.trim().toLowerCase()
-  const rows = data.customers.filter((c) => [c.name, c.phone, c.altPhone, c.email, c.city].some((v) => matches(v, q)))
+  const q = useDeferredValue(query.trim().toLowerCase())
+  const rows = useMemo(() => data.customers.filter((c) => [c.name, c.phone, c.altPhone, c.email, c.city].some((v) => matches(v, q))), [data.customers, q])
 
   if (params.get('new')) return <Navigate to="/customers/new" replace />
 
@@ -29,8 +29,8 @@ export default function Customers() {
       {rows.length === 0 ? <Empty icon={Users} text={data.customers.length ? 'No customers match. Try another name or number.' : 'No customers yet. Add your first one.'} /> : (
         <ul className="cards records customer-cards" aria-label="Customers">
           {rows.slice(0, limit).map((c) => {
-            const mine = data.orders.filter((o) => o.customerId === c.id)
-            const lastVisit = mine.reduce((d, o) => (o.date > d ? o.date : d), '')
+            const mine = index.ordersOf(c.id)
+            const lastVisit = mine[0]?.date ?? ''
             return (
               <li key={c.id}>
                 <Link className="panel record customer-card" to={`/customers/${c.id}`}>
@@ -47,11 +47,7 @@ export default function Customers() {
           })}
         </ul>
       )}
-      {rows.length > limit && (
-        <button className="btn show-more" onClick={() => setLimit((n) => n + PAGE)}>
-          Show {Math.min(PAGE, rows.length - limit)} more <span className="muted">({rows.length - limit} left)</span>
-        </button>
-      )}
+      <ShowMore shown={limit} total={rows.length} page={PAGE} onMore={() => setLimit((n) => n + PAGE)} />
     </>
   )
 }

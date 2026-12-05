@@ -27,7 +27,7 @@ export const appointmentClass = (s: AppointmentStatus) => 'status appt-' + s.toL
 
 /** /appointments?date=YYYY-MM-DD&consultant=<id> — the day's appointments, a week at a glance above them. */
 export default function Appointments() {
-  const { data } = useStore()
+  const { data, index } = useStore()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const today = isoDate()
@@ -48,8 +48,7 @@ export default function Appointments() {
   const rows = mine.filter((a) => a.date === date).sort((a, b) => a.time.localeCompare(b.time))
   const count = (s: AppointmentStatus) => rows.filter((a) => a.status === s).length
   const upcoming = data.appointments.filter((a) => a.status === 'Booked' && a.date >= today).length
-  const customer = (id: string) => data.customers.find((c) => c.id === id)
-  const consultant = (id: string) => data.consultants.find((c) => c.id === id)
+  const { customer, consultant } = index
   const consultants = data.consultants.filter((c) => c.active || c.id === consultantId)
 
   const newLink = `/appointments/new?date=${date < today ? today : date}${consultantId ? `&consultant=${consultantId}` : ''}`

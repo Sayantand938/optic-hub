@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Pencil, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { useStore } from '../store'
 import { api } from '../../api'
-import { Empty, Field, KebabMenu, PageHeader, Search } from '../components'
+import { Empty, Field, KebabMenu, PageHeader, Search, ShowMore } from '../components'
 import { Select } from '../Select'
 import { matches, money } from '../../utils'
 import type { LensProduct } from '../../types'
@@ -27,10 +27,10 @@ export default function LensCatalogue() {
     return { type: distinct('type'), material: distinct('material'), coating: distinct('coating'), index: distinct('index').sort() }
   }, [data.lenses])
 
-  const q = query.trim().toLowerCase()
-  const rows = data.lenses
+  const q = useDeferredValue(query.trim().toLowerCase())
+  const rows = useMemo(() => data.lenses
     .filter((l) => (Object.keys(filter) as (keyof Filter)[]).every((k) => !filter[k] || l[k] === filter[k]))
-    .filter((l) => !q || matches(`${l.name} ${l.features} ${l.type} ${l.material} ${l.coating} ${l.index}`, q))
+    .filter((l) => !q || matches(`${l.name} ${l.features} ${l.type} ${l.material} ${l.coating} ${l.index}`, q)), [data.lenses, filter, q])
 
   async function remove(l: LensProduct) {
     if (await ask(`Remove ${l.name} from the catalogue? Orders that already use it keep their details.`))
@@ -83,11 +83,7 @@ export default function LensCatalogue() {
           ))}
         </ul>
       )}
-      {rows.length > limit && (
-        <button className="btn show-more" onClick={() => setLimit((n) => n + PAGE)}>
-          Show {Math.min(PAGE, rows.length - limit)} more <span className="muted">({rows.length - limit} left)</span>
-        </button>
-      )}
+      <ShowMore shown={limit} total={rows.length} page={PAGE} onMore={() => setLimit((n) => n + PAGE)} />
     </>
   )
 }

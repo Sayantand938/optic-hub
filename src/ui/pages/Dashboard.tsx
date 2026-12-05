@@ -33,8 +33,8 @@ function Delta({ now, before, label }: { now: number; before: number; label: str
 }
 
 export default function Dashboard() {
-  const { data } = useStore()
-  const { orders, customers, consultants, settings } = data
+  const { data, index } = useStore()
+  const { orders, consultants, settings } = data
   const [range, setRange] = useState<Range>('30')
   const cur = settings.currency
   const m0 = (n: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(n)
@@ -101,7 +101,7 @@ export default function Dashboard() {
   const topItems = [...itemMap].sort((a, b) => b[1].value - a[1].value).slice(0, 5)
 
   const move = (o: Order, status: OrderStatus) => api.orders.setStatus(o.id, status).catch(showError)
-  const customer = (id: string) => customers.find((c) => c.id === id)
+  const customer = index.customer
 
   return (
     <>
@@ -127,7 +127,7 @@ export default function Dashboard() {
           <header><span className="kpi-icon"><ShoppingBag /></span>Average order</header>
           <b className="kpi-value"><CountUp value={avg} format={m0} /></b>
           <Delta now={avg} before={prevAvg} label="last month" />
-          <p className="kpi-note">{customers.length} customers on file</p>
+          <p className="kpi-note">{data.customers.length} customers on file</p>
         </article>
         <article className="kpi">
           <header><span className="kpi-icon"><Wallet /></span>Balance to collect</header>

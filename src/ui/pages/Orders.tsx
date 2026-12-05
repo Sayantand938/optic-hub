@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { ChevronRight, FilePen, Glasses, Pencil, Phone, Plus, Printer, ReceiptText, Trash2 } from 'lucide-react'
 import { useStore } from '../store'
 import { api } from '../../api'
-import { Avatar, Chips, Empty, KebabMenu, PageHeader, Search, STATUS_ICONS, statusClass } from '../components'
+import { Avatar, Chips, Empty, KebabMenu, PageHeader, Search, ShowMore, STATUS_ICONS, statusClass } from '../components'
 import { formatDate, fullName, isoDate, matches, money, totals } from '../../utils'
 import { ORDER_STATUSES, type Order, type OrderStatus } from '../../types'
 import { ask, showError, toast } from '../feedback'
@@ -11,7 +11,7 @@ import { ask, showError, toast } from '../feedback'
 const PAGE = 24
 
 export default function Orders() {
-  const { data } = useStore()
+  const { data, index } = useStore()
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
@@ -19,13 +19,21 @@ export default function Orders() {
   const [limit, setLimit] = useState(PAGE)
   const today = isoDate()
   const cur = data.settings.currency
-  const customer = (id: string) => data.customers.find((c) => c.id === id)
-
-  const q = query.trim().toLowerCase()
-  const rows = data.orders
-    .filter((o) => !status || o.status === status)
-    .filter((o) => matches(`no. ${o.shopNo} #${o.number} ${customer(o.customerId)?.name} ${customer(o.customerId)?.phone} ${customer(o.customerId)?.altPhone}`, q))
-    .sort((a, b) => b.shopNo - a.shopNo || b.number - a.number)
+  const customer = index.customer
+  // Typing stays instant: the list catches up with the search a moment later.
+  const q = useDeferredValue(query.trim().toLowerCase())
+  const sorted = useMemo(() => [...data.orders].sort((a, b) => b.shopNo - a.shopNo || b.number - a.number), [data.orders])
+  const rows = useMemo(() => sorted.filter((o) => {
+    if (status && o.status !== status) return false
+    if (!q) return true
+    const c = customer(o.customerId)
+    return matches(`no. ${o.shopNo} #${o.number} ${c?.name} ${c?.phone} ${c?.altPhone}`, q)
+  }), [sorted, status, q, customer])
+  const counts = useMemo(() => {
+    const n: Partial<Record<OrderStatus, number>> = {}
+    for (const o of data.orders) n[o.status] = (n[o.status] ?? 0) + 1
+    return n
+  }, [data.orders])
 
   async function remove(o: Order) {
     if (await ask(`Delete order no. ${o.shopNo} (invoice #${o.number})?`)) api.orders.remove(o.id).then(() => toast('Order deleted.'), showError)
@@ -37,12 +45,14 @@ export default function Orders() {
   const edited = (iso: string) => iso
     ? new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso)) : ''
 
+  const owed = useMemo(() => data.orders.reduce((s, o) => s + totals(o).balance, 0), [data.orders])
+
   if (params.get('new')) return <Navigate to="/orders/new" replace />
 
   return (
     <>
       <PageHeader title="Orders" icon={ReceiptText}
-        subtitle={`${money(data.orders.reduce((s, o) => s + totals(o).balance, 0), cur)} still to collect across ${data.orders.length} orders`}>
+        subtitle={`${money(owed, cur)} still to collect across ${data.orders.length} orders`}>
         <Link className="btn primary" to="/orders/new"><Plus aria-hidden="true" />New order</Link>
       </PageHeader>
       {data.drafts.length > 0 && (
@@ -75,7 +85,7 @@ export default function Orders() {
         <Search placeholder="Search by order no., invoice no., name or phone" value={query} onChange={(v) => { setQuery(v); setLimit(PAGE) }} />
         <Chips label="Filter by status" value={status} onChange={(v) => { setStatus(v); setLimit(PAGE) }} options={[
           { value: '' as const, label: 'All', count: data.orders.length },
-          ...ORDER_STATUSES.map((s) => ({ value: s, label: s, icon: STATUS_ICONS[s], tone: statusClass(s), count: data.orders.filter((o) => o.status === s).length })),
+          ...ORDER_STATUSES.map((s) => ({ value: s, label: s, icon: STATUS_ICONS[s], tone: statusClass(s), count: counts[s] ?? 0 })),
         ]} />
       </div>
       {rows.length === 0 ? <Empty icon={ReceiptText} text="No orders match. Create one, or change the search or filter." /> : (
@@ -87,7 +97,7 @@ export default function Orders() {
             return (
               <li key={o.id} className={'panel record ' + statusClass(o.status)}>
                 <header className="record-head">
-                  <div className="record-title"><b className="order-no">No. {o.shopNo}</b><small>Invoice #{o.number}, ordered {formatDate(o.date)}</small></div>
+                  <div className="record-title"><b className="order-no">No. {o.shopNo}</b><small>Invoice #{o.number}</small></div>
                   <span className="badge"><Icon aria-hidden="true" />{o.status}</span>
                   <KebabMenu label={`Actions for order no. ${o.shopNo}`} items={[
                     { label: 'Invoice', icon: Printer, onSelect: () => navigate(`/orders/${o.id}/invoice`) },
@@ -110,11 +120,7 @@ export default function Orders() {
           })}
         </ul>
       )}
-      {rows.length > limit && (
-        <button className="btn show-more" onClick={() => setLimit((n) => n + PAGE)}>
-          Show {Math.min(PAGE, rows.length - limit)} more <span className="muted">({rows.length - limit} left)</span>
-        </button>
-      )}
+      <ShowMore shown={limit} total={rows.length} page={PAGE} onMore={() => setLimit((n) => n + PAGE)} />
 
     </>
   )

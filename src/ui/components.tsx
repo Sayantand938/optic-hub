@@ -68,8 +68,32 @@ export function Search({ value, onChange, placeholder }: { value: string; onChan
   return (
     <label className="search">
       <SearchIcon aria-hidden="true" />
-      <input type="search" aria-label={placeholder} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} />
+      <input type="search" aria-label={placeholder} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Escape' && value) { e.preventDefault(); e.stopPropagation(); onChange('') } }} />
     </label>
+  )
+}
+
+/**
+ * "Show more" under a long list. It also loads the next page by itself as it scrolls into view, so a list
+ * reads as one; the button stays for keyboards and screen readers.
+ */
+export function ShowMore({ shown, total, page, onMore }: { shown: number; total: number; page: number; onMore: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null)
+  const more = useRef(onMore)
+  more.current = onMore
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver((entries) => { if (entries[0].isIntersecting) more.current() }, { rootMargin: '600px 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [shown])
+  if (total <= shown) return null
+  return (
+    <button ref={ref} type="button" className="btn show-more" onClick={onMore}>
+      Show {Math.min(page, total - shown)} more <span className="muted">({total - shown} left)</span>
+    </button>
   )
 }
 

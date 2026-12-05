@@ -1248,3 +1248,21 @@ html:has(dialog.ask-dialog[open]) { overflow:hidden; }
 :root[data-platform=desktop] ::-webkit-scrollbar-thumb { background:var(--line-strong); border-radius:99px; border:2px solid var(--bg); }
 :root[data-platform=desktop] ::-webkit-scrollbar-track { background:transparent; }
 :is(a, button, input, select, textarea, [tabindex]):focus-visible { outline:2px solid var(--brand); outline-offset:2px; }
+
+/* ───────────── Long lists ───────────── */
+/* The search and filters stay in reach while scrolling a long list. */
+.toolbar { position:sticky; top:0; z-index:15; margin:-8px -12px 0; padding:8px 12px 10px;
+  background:linear-gradient(var(--bg) 80%, transparent); }
+@media (max-width:860px) { .toolbar { top:var(--bar-h, 57px); margin:-6px -16px 0; padding:6px 16px 10px; } }
+/* Cards off screen skip layout and painting until they scroll near, which keeps big lists smooth. */
+.cards.records > li { content-visibility:auto; contain-intrinsic-size:auto 250px; }
+.customer-cards > li { contain-intrinsic-size:auto 90px; }
+.record { transition:border-color .2s, box-shadow .2s, transform .2s var(--ease); }
+@media (hover:hover) {
+  .records .record:hover { border-color:var(--line-strong); box-shadow:var(--shadow); }
+  a.record:hover { transform:translateY(-1px); }
+}
+.show-more { min-width:220px; }
+.nav-badge { animation:pop-in .25s var(--ease); }
+@media (max-width:860px) { .nav-badge { top:-4px; right:2px; } }
+@media print { .toolbar { position:static; } }
