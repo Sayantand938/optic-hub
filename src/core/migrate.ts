@@ -1,7 +1,7 @@
 // Brings saved or imported data of any earlier version up to the current record shape.
 // Part of the core: in the desktop app this becomes Rust, run when the data file is opened.
 import { DEFAULT_LENSES } from './lensCatalogue'
-import { AGE_GROUPS, APPOINTMENT_STATUSES, GENDERS, SALUTATIONS, type Appointment, type Consultant, type Customer, type Data, type LensProduct, type Person, type Prescription, type Staff } from '../types'
+import { AGE_GROUPS, APPOINTMENT_STATUSES, GENDERS, SALUTATIONS, type AgeGroup, type Appointment, type Consultant, type Customer, type Data, type LensProduct, type Person, type Prescription, type Staff } from '../types'
 import { cleanPhone, emptyEye, isoDate, emptyLens, emptyPrescription } from '../utils'
 
 export function isData(v: unknown): v is Data {
@@ -9,6 +9,12 @@ export function isData(v: unknown): v is Data {
   return !!d && Array.isArray(d.customers) && Array.isArray(d.consultants) && Array.isArray(d.orders) &&
     typeof d.settings?.shopName === 'string' && typeof d.settings?.currency === 'string'
 }
+
+/** Age groups before they were simplified to child, teenager, adult and senior citizen. */
+const OLD_AGE_GROUPS: Record<string, AgeGroup> = {
+  'Under 13': 'Child', '13–17': 'Teenager', '18–30': 'Adult', '31–45': 'Adult', '46–60': 'Adult', 'Over 60': 'Senior citizen',
+}
+const ageGroup = (v: unknown): AgeGroup | '' => oneOf(AGE_GROUPS, OLD_AGE_GROUPS[String(v)] ?? v)
 
 const oneOf = <T extends string>(list: readonly T[], v: unknown): T | '' => (list as readonly unknown[]).includes(v) ? (v as T) : ''
 
@@ -23,7 +29,7 @@ function person(p: any): Person {
   }
   const city = typeof p.city === 'string' ? p.city : String(p.address ?? '').split(',').pop()!.trim()
   return {
-    salutation, name, gender: oneOf(GENDERS, p.gender), ageGroup: oneOf(AGE_GROUPS, p.ageGroup),
+    salutation, name, gender: oneOf(GENDERS, p.gender), ageGroup: ageGroup(p.ageGroup),
     phone: cleanPhone(String(p.phone ?? '')), altPhone: cleanPhone(String(p.altPhone ?? '')), email: String(p.email ?? ''), city,
   }
 }

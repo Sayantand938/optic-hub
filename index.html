@@ -2,10 +2,21 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Optical Shop Manager</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <title>Optic Hub</title>
+    <style>
+      /* Shown while the records open; removed once the first screen is drawn. */
+      #splash { position:fixed; inset:0; display:grid; place-items:center; background:#f4f4f4; z-index:1000; }
+      #splash img { width:64px; height:64px; animation:splash-pulse 1.2s ease-in-out infinite; }
+      @keyframes splash-pulse { 50% { transform:scale(.92); opacity:.7; } }
+      @media (prefers-color-scheme: dark) { #splash { background:#0a0a0a; } }
+      @media (prefers-reduced-motion: reduce) { #splash img { animation:none; } }
+    </style>
   </head>
   <body>
+    <div id="splash" aria-hidden="true"><img src="/icon.svg" alt="" width="64" height="64" /></div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -1,9 +1,10 @@
 // The core's single door: a command name and its arguments in, a result out (or a refusal).
-// In the desktop app, Tauri's invoke() takes this place and the commands run in Rust.
+// Only src/api.ts comes through here.
 import * as commands from './commands'
 
 export { CoreError } from './commands'
 export type { OrderPart, OrderProblem } from './commands'
+export { init, flush, getPref, setPref, storageKind, type Storage, type Snapshot, type Change, type Collection } from './db'
 export type Commands = Omit<typeof commands, 'CoreError'>
 export type CommandName = keyof Commands
 

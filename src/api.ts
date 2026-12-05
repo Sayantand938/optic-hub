@@ -1,51 +1,55 @@
-// The app's single entry point to the shop's records and business rules.
+// The app's single entry point. The screens (src/ui) reach everything through this file and nothing else:
 //
-// The UI never reads or changes records any other way: it calls these functions and shows what they return.
-// Every call is asynchronous and passes plain data, exactly like a Tauri command. Inside the desktop app
-// `call` sends each one to the Rust core with Tauri's invoke(); in a browser it runs the TypeScript core.
+//   api.*         the shop's records and business rules (src/core), stored in SQLite in the desktop app
+//   api.system.*  the machine: dialogs, backup files, printing, the clipboard, links to other apps (src/backend)
+//   api.prefs.*   per-device preferences (theme, print size), stored next to the records
+//   api.database  where the records live, backups of them
 //
-// For the Rust core: one #[tauri::command] per name in src/core/commands.ts, taking the same arguments
-// (Tauri matches them by name, in camelCase) and returning Result<T, String>, the String being the message shown.
-import { CoreError, dispatch, type CommandName, type Commands, type OrderProblem } from './core'
-import { isDesktop, tell } from './platform'
+// Every record call is asynchronous and passes plain data, like a Tauri command: arguments are copied in and
+// results copied out, so a screen can never change a record behind the core's back. Changes are written to
+// storage before the call returns, then every onChange() listener runs.
+import { CoreError, dispatch, flush, getPref, init as openRecords, setPref, storageKind, type CommandName, type Commands, type OrderProblem } from './core'
+import { browserStorage } from './backend/browser'
+import { backupDatabase, databaseInfo, sqliteStorage, type DatabaseInfo } from './backend/sqlite'
+import * as native from './backend/system'
 import type { Appointment, AppointmentStatus, Consultant, Customer, Data, Draft, LensProduct, Order, OrderStatus, Settings, Staff } from './types'
 
 /** A request the core refused, with a message for the person using the app. */
 export class ApiError extends Error {}
 export type { OrderPart, OrderProblem } from './core'
+export type { DatabaseInfo } from './backend/sqlite'
 
 type Args<K extends CommandName> = Parameters<Commands[K]> extends [infer A, ...unknown[]] ? A : undefined
 type Result<K extends CommandName> = ReturnType<Commands[K]>
 
-/** Commands that only read: they don't tell the UI to refresh. */
+/** Commands that only read: they don't write or tell the screens to refresh. */
 const READS = new Set<CommandName>(['get_data', 'storage_status', 'check_order', 'is_latest_order', 'new_order', 'open_draft', 'export_data'])
 
-/** Tauri's own invoke(), present on window inside the desktop app (the same function @tauri-apps/api/core wraps). */
-type Invoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>
-const tauriInvoke = (): Invoke => (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } }).__TAURI_INTERNALS__.invoke
+let ready: Promise<void> | null = null
 
-async function call<K extends CommandName>(name: K, ...[args]: Args<K> extends undefined ? [] : [Args<K>]): Promise<Result<K>> {
-  let result: unknown
-  if (isDesktop()) {
-    // Desktop app: the Rust core. A refused command comes back as its message (Rust: `Err(String)`).
-    try {
-      result = await tauriInvoke()(name, (args ?? {}) as Record<string, unknown>)
-    } catch (e) {
-      throw new ApiError(typeof e === 'string' ? e : e instanceof Error ? e.message : String(e))
-    }
-  } else {
-    // Browser: the TypeScript core, behind the same copy-in, copy-out boundary that Tauri's IPC gives.
-    try {
-      result = structuredClone(dispatch(name, args === undefined ? undefined : structuredClone(args)))
-    } catch (e) {
-      throw e instanceof CoreError ? new ApiError(e.message) : e
-    }
-  }
-  if (!READS.has(name)) notify()
-  return (result ?? undefined) as Result<K>
+/** Open the records (the SQLite file in the desktop app, localStorage in a browser). Safe to call more than once. */
+export function init(): Promise<void> {
+  return (ready ??= openRecords(native.isDesktop() ? sqliteStorage : browserStorage))
 }
 
-// ---- Change notifications (Tauri: an event the core emits) ----
+async function call<K extends CommandName>(name: K, ...[args]: Args<K> extends undefined ? [] : [Args<K>]): Promise<Result<K>> {
+  await init()
+  let result: unknown
+  try {
+    result = dispatch(name, args === undefined ? undefined : structuredClone(args))
+  } catch (e) {
+    throw e instanceof CoreError ? new ApiError(e.message) : e
+  }
+  if (READS.has(name)) {
+    // The records themselves are frozen and shared, which keeps big lists quick; anything else is copied.
+    return (name === 'get_data' ? result : structuredClone(result ?? undefined)) as Result<K>
+  }
+  await flush()
+  notify()
+  return structuredClone(result ?? undefined) as Result<K>
+}
+
+// ---- Change notifications ----
 
 const listeners = new Set<() => void>()
 /** Run `fn` after every change to the records. Returns a function that stops it. */
@@ -55,9 +59,9 @@ function notify() { listeners.forEach((fn) => fn()) }
 // ---- The API ----
 
 export const api = {
-  /** Every record, for the screens to show. */
+  /** Every record, for the screens to show. Read-only: change records through the functions below. */
   getData: (): Promise<Data> => call('get_data'),
-  /** Whether the last change reached storage. */
+  /** Whether every change so far reached storage. */
   storageStatus: () => call('storage_status'),
 
   customers: {
@@ -108,10 +112,30 @@ export const api = {
     loadSample: (): Promise<Data> => call('load_sample_data'),
     clearRecords: (): Promise<Data> => call('clear_records'),
   },
+
+  /** Where the records are kept. */
+  database: {
+    /** 'sqlite' in the desktop app, 'browser' otherwise. */
+    kind: () => storageKind(),
+    /** The SQLite file and its backups; null outside the desktop app. */
+    info: async (): Promise<DatabaseInfo | null> => (native.isDesktop() ? databaseInfo() : null),
+    /** Copy the whole database to the backups folder now. Returns the copy's path. */
+    backup: async (): Promise<string> => {
+      if (!native.isDesktop()) throw new ApiError('Database backups are made by the desktop app. Use Export backup instead.')
+      await flush()
+      return backupDatabase()
+    },
+  },
+
+  /** Preferences of this device (not part of the shop's records or their backups). */
+  prefs: {
+    get: <T>(key: string, fallback: T): T => getPref(key, fallback),
+    set: (key: string, value: unknown) => setPref(key, value),
+  },
+
+  /** The machine the app runs on. */
+  system: native,
 }
 
-/** Show a refusal from the core to the person; anything else is a real bug and is rethrown. */
-export function showError(e: unknown) {
-  if (e instanceof ApiError) void tell(e.message)
-  else throw e
-}
+// The parts of api.system the shared components use most.
+export const { isDesktop, openExternal } = native
